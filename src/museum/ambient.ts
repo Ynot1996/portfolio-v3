@@ -1,21 +1,31 @@
-// A quiet ambient score, synthesised in the browser: slow chords in a long
-// reverb, an occasional high bell, and faint room tone. No audio files.
+// A light, unhurried score, synthesised in the browser: a soft electric-piano
+// arpeggio in F major at a slow walking pace, a round bass note, and a small
+// melody now and then. Short, airy reverb. No audio files.
 
+const BPM = 72;
+const EIGHTH = 60 / BPM / 2;
+// Fmaj7 – Am7 – B♭maj7 – C6, two bars each
 const CHORDS = [
-  [146.83, 220.0, 277.18, 329.63, 369.99], // Dmaj9
-  [123.47, 185.0, 220.0, 293.66, 329.63], // Bm11
-  [98.0, 146.83, 185.0, 246.94, 277.18], // Gmaj7
-  [110.0, 164.81, 246.94, 277.18, 329.63], // Aadd9
+  { bass: 41, tones: [53, 57, 60, 64] },
+  { bass: 45, tones: [57, 60, 64, 67] },
+  { bass: 46, tones: [58, 62, 65, 69] },
+  { bass: 48, tones: [60, 64, 67, 69] },
 ];
-const BELLS = [587.33, 659.25, 739.99, 880.0, 987.77, 1174.66];
-const CHORD_SECONDS = 10;
+const ARPS = [
+  [0, 1, 2, 3, 4, 3, 2, 1],
+  [0, 2, 1, 3, 4, 2, 3, null],
+];
+const MELODY = [72, 74, 76, 79, 81, 84]; // F major pentatonic, upper octave
+const hz = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
 
 export class Ambient {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private bus: GainNode | null = null;
-  private timers: number[] = [];
-  private chord = 0;
+  private timer = 0;
+  private step = 0; // eighth notes since start
+  private next = 0; // audio time of the next eighth
+  private lastMelody = 2;
   playing = false;
 
   start() {
@@ -23,20 +33,19 @@ export class Ambient {
     const ctx = this.ctx!;
     void ctx.resume();
     this.master!.gain.cancelScheduledValues(ctx.currentTime);
-    this.master!.gain.setTargetAtTime(0.55, ctx.currentTime, 1.2);
+    this.master!.gain.setTargetAtTime(0.6, ctx.currentTime, 0.8);
     if (!this.playing) {
       this.playing = true;
-      this.nextChord();
-      this.nextBell();
+      this.next = ctx.currentTime + 0.1;
+      this.timer = window.setInterval(() => this.schedule(), 100);
     }
   }
 
   stop() {
     if (!this.ctx || !this.master) return;
-    this.master.gain.setTargetAtTime(0, this.ctx.currentTime, 0.4);
+    this.master.gain.setTargetAtTime(0, this.ctx.currentTime, 0.35);
     this.playing = false;
-    this.timers.forEach(clearTimeout);
-    this.timers = [];
+    clearInterval(this.timer);
   }
 
   private build() {
@@ -46,86 +55,96 @@ export class Ambient {
     master.connect(ctx.destination);
 
     const reverb = ctx.createConvolver();
-    reverb.buffer = impulse(ctx, 6.5, 2.6);
+    reverb.buffer = impulse(ctx, 2.8, 3.2);
     const wet = ctx.createGain();
-    wet.gain.value = 0.6;
+    wet.gain.value = 0.3;
     const dry = ctx.createGain();
-    dry.gain.value = 0.32;
+    dry.gain.value = 0.78;
     const tone = ctx.createBiquadFilter();
     tone.type = "lowpass";
-    tone.frequency.value = 2600;
+    tone.frequency.value = 4200;
     const bus = ctx.createGain();
     bus.connect(tone);
     tone.connect(dry).connect(master);
     tone.connect(reverb).connect(wet).connect(master);
-
-    // room tone: brown noise, low-passed
-    const len = ctx.sampleRate * 4;
-    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-    const d = buf.getChannelData(0);
-    let last = 0;
-    for (let i = 0; i < len; i++) {
-      last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02;
-      d[i] = last * 3.2;
-    }
-    const noise = ctx.createBufferSource();
-    noise.buffer = buf;
-    noise.loop = true;
-    const nf = ctx.createBiquadFilter();
-    nf.type = "lowpass";
-    nf.frequency.value = 260;
-    const ng = ctx.createGain();
-    ng.gain.value = 0.06;
-    noise.connect(nf).connect(ng).connect(master);
-    noise.start();
 
     this.ctx = ctx;
     this.master = master;
     this.bus = bus;
   }
 
-  private nextChord() {
-    if (!this.playing) return;
+  /** Look ahead and queue every eighth note due in the next 0.35 s. */
+  private schedule() {
     const ctx = this.ctx!;
-    const t = ctx.currentTime + 0.05;
-    for (const f of CHORDS[this.chord % CHORDS.length]) {
-      for (const [type, detune] of [["sine", 0], ["triangle", 5]] as const) {
-        const o = ctx.createOscillator();
-        o.type = type;
-        o.frequency.value = f;
-        o.detune.value = detune;
-        const g = ctx.createGain();
-        const peak = type === "sine" ? 0.05 : 0.018;
-        g.gain.setValueAtTime(0, t);
-        g.gain.linearRampToValueAtTime(peak, t + 3.5);
-        g.gain.setValueAtTime(peak, t + CHORD_SECONDS - 1);
-        g.gain.linearRampToValueAtTime(0, t + CHORD_SECONDS + 5);
-        o.connect(g).connect(this.bus!);
-        o.start(t);
-        o.stop(t + CHORD_SECONDS + 5.5);
-      }
+    while (this.next < ctx.currentTime + 0.35) {
+      this.playStep(this.step, this.next);
+      this.step++;
+      this.next += EIGHTH;
     }
-    this.chord++;
-    this.timers.push(window.setTimeout(() => this.nextChord(), CHORD_SECONDS * 1000));
   }
 
-  private nextBell() {
-    if (!this.playing) return;
-    const ctx = this.ctx!;
-    const t = ctx.currentTime + 0.02;
-    const f = BELLS[Math.floor(Math.random() * BELLS.length)];
-    for (const [mult, peak] of [[1, 0.035], [2.01, 0.01], [3.98, 0.004]]) {
-      const o = ctx.createOscillator();
-      o.frequency.value = f * mult;
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(0, t);
-      g.gain.linearRampToValueAtTime(peak, t + 0.01);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + 4.5);
-      o.connect(g).connect(this.bus!);
-      o.start(t);
-      o.stop(t + 4.6);
+  private playStep(step: number, t: number) {
+    const inBar = step % 8;
+    const bar = Math.floor(step / 8);
+    const chord = CHORDS[Math.floor(bar / 2) % CHORDS.length];
+    const human = (Math.random() - 0.5) * 0.02;
+
+    if (inBar === 0) this.bass(t, chord.bass, 0.11);
+    if (inBar === 4 && bar % 2 === 1) this.bass(t, chord.bass + 7, 0.06);
+
+    const idx = ARPS[bar % 2][inBar];
+    if (idx !== null) {
+      const tones = [...chord.tones, chord.tones[0] + 12];
+      const vel = (inBar % 4 === 0 ? 1 : 0.72) * (0.85 + Math.random() * 0.15);
+      this.keys(t + human, tones[idx], vel * 0.6, 2.6);
     }
-    this.timers.push(window.setTimeout(() => this.nextBell(), 3500 + Math.random() * 5000));
+
+    // a short phrase every other bar, on beat three
+    if (inBar === 4 && bar % 2 === 0 && Math.random() < 0.65) {
+      let i = this.lastMelody;
+      const notes = 2 + Math.floor(Math.random() * 2);
+      for (let n = 0; n < notes; n++) {
+        i = Math.max(0, Math.min(MELODY.length - 1, i + (Math.random() < 0.5 ? -1 : 1)));
+        this.keys(t + n * EIGHTH * 2 + human, MELODY[i], 0.42, 3.2);
+      }
+      this.lastMelody = i;
+    }
+  }
+
+  /** Soft electric piano: two-operator FM with a quickly fading brightness. */
+  private keys(t: number, midi: number, vel: number, dur: number) {
+    const ctx = this.ctx!;
+    const f = hz(midi);
+    const car = ctx.createOscillator();
+    car.frequency.value = f;
+    const mod = ctx.createOscillator();
+    mod.frequency.value = f;
+    const depth = ctx.createGain();
+    depth.gain.setValueAtTime(f * 1.4 * vel, t);
+    depth.gain.exponentialRampToValueAtTime(f * 0.12, t + 0.9);
+    mod.connect(depth).connect(car.frequency);
+    const amp = ctx.createGain();
+    amp.gain.setValueAtTime(0, t);
+    amp.gain.linearRampToValueAtTime(0.11 * vel, t + 0.006);
+    amp.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    car.connect(amp).connect(this.bus!);
+    car.start(t);
+    mod.start(t);
+    car.stop(t + dur + 0.05);
+    mod.stop(t + dur + 0.05);
+  }
+
+  private bass(t: number, midi: number, gain: number) {
+    const ctx = this.ctx!;
+    const o = ctx.createOscillator();
+    o.frequency.value = hz(midi);
+    const amp = ctx.createGain();
+    amp.gain.setValueAtTime(0, t);
+    amp.gain.linearRampToValueAtTime(gain, t + 0.03);
+    amp.gain.exponentialRampToValueAtTime(0.0001, t + 2.2);
+    o.connect(amp).connect(this.bus!);
+    o.start(t);
+    o.stop(t + 2.3);
   }
 }
 

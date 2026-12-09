@@ -3,6 +3,8 @@ export const SITE = "https://portfolio-v2-eta-liard.vercel.app";
 
 export interface Work {
   slug: string;
+  /** The painting that stands for the project in the museum. */
+  art: string;
   title: string;
   role: string;
   period: string;
@@ -14,6 +16,7 @@ export interface Work {
 export const works: Work[] = [
   {
     slug: "multi-agent-code-repair",
+    art: "Root Cause · ink on paper",
     title: "When Does Root-Cause Analysis Pay Off?",
     role: "MSc Dissertation · University of Birmingham",
     period: "Jun – Sep 2026",
@@ -23,6 +26,7 @@ export const works: Work[] = [
   },
   {
     slug: "regulens",
+    art: "Signal · oil on linen",
     title: "ReguLens",
     role: "Team · UKFIN+ Hackathon",
     period: "Jun 2026",
@@ -32,6 +36,7 @@ export const works: Work[] = [
   },
   {
     slug: "portfolio-cms",
+    art: "A Page within a Page · oil on canvas",
     title: "Portfolio & CMS",
     role: "Solo build",
     period: "Jun – Dec 2026",
@@ -41,6 +46,7 @@ export const works: Work[] = [
   },
   {
     slug: "mypocket",
+    art: "Still Life with Savings · oil on canvas",
     title: "MyPocket",
     role: "Solo build · 900-hour programme",
     period: "Mar – Sep 2025",
@@ -50,6 +56,7 @@ export const works: Work[] = [
   },
   {
     slug: "flashlearn",
+    art: "Five Cards · oil on canvas",
     title: "FlashLearn",
     role: "Led architecture · team of 5",
     period: "Jan – Apr 2026",

@@ -133,43 +133,6 @@ export function stoneFloor() {
   return texture(c, true);
 }
 
-/** Raked gravel for the courtyard: concentric ridges around the tree. */
-export function gravel(radius: number) {
-  const S = 2048;
-  const px = S / (radius * 2);
-  const [c, g] = canvas(S);
-  const [b, bg] = canvas(S);
-  g.fillStyle = "#b9b3a8";
-  g.fillRect(0, 0, S, S);
-  bg.fillStyle = "#808080";
-  bg.fillRect(0, 0, S, S);
-  noise(g, S, 77, [[6, 0.25], [32, 0.15]]);
-  const cx = S / 2;
-  for (let rr = 3.4; rr < radius; rr += 0.2) {
-    const R = rr * px;
-    g.lineWidth = 0.07 * px;
-    g.strokeStyle = "rgba(255,255,250,0.13)";
-    g.beginPath(); g.arc(cx - 1, cx - 1, R, 0, 7); g.stroke();
-    g.strokeStyle = "rgba(60,55,48,0.13)";
-    g.beginPath(); g.arc(cx + 1, cx + 1, R + 0.07 * px, 0, 7); g.stroke();
-    bg.lineWidth = 0.1 * px;
-    bg.strokeStyle = "rgba(255,255,255,0.55)";
-    bg.beginPath(); bg.arc(cx, cx, R, 0, 7); bg.stroke();
-  }
-  const r = rng(78);
-  for (let i = 0; i < 160000; i++) {
-    const x = r() * S, y = r() * S, v = 120 + r() * 135, s = 1 + r() * 2;
-    g.fillStyle = `rgba(${v},${v - 4},${v - 10},0.55)`;
-    g.fillRect(x, y, s, s);
-    const bv = r() * 255;
-    bg.fillStyle = `rgba(${bv},${bv},${bv},0.5)`;
-    bg.fillRect(x, y, s, s);
-  }
-  const map = texture(c, true);
-  const bump = texture(b, false);
-  map.wrapS = map.wrapT = bump.wrapS = bump.wrapT = THREE.ClampToEdgeWrapping;
-  return { map, bump };
-}
 
 /** A palmate maple leaf, white on transparent, for use as an alpha map. */
 export function leaf() {
@@ -192,15 +155,6 @@ export function leaf() {
   return texture(c, false);
 }
 
-/** Soft tileable noise used to ripple reflections on the lake. */
-export function ripples() {
-  const S = 512;
-  const [c, g] = canvas(S);
-  g.fillStyle = "#808080";
-  g.fillRect(0, 0, S, S);
-  noise(g, S, 91, [[8, 0.6], [32, 0.5], [128, 0.4]], "source-over");
-  return texture(c, false);
-}
 
 /** Scale a geometry's UVs, so one texture tile covers `size` metres. */
 export function scaleUV(geo: THREE.BufferGeometry, sx: number, sy: number) {
@@ -224,4 +178,131 @@ export function boxUV(geo: THREE.BufferGeometry, size = 3.6, offset = new THREE.
   }
   uv.needsUpdate = true;
   return geo;
+}
+
+/** Vertical timber boards (cedar), 3.6 m tile: board width ~0.14 m. */
+export function timber(seed = 5, base = [150, 104, 70]) {
+  const S = 1024;
+  const [c, g] = canvas(S);
+  const [b, bg] = canvas(S);
+  const r = rng(seed);
+  const boards = 26;
+  const w = S / boards;
+  bg.fillStyle = "#808080";
+  bg.fillRect(0, 0, S, S);
+  for (let i = 0; i < boards; i++) {
+    const k = 0.82 + r() * 0.3;
+    g.fillStyle = `rgb(${base[0] * k},${base[1] * k},${base[2] * k})`;
+    g.fillRect(i * w, 0, w, S);
+    // grain: long wavy streaks
+    for (let j = 0; j < 22; j++) {
+      const x = i * w + r() * w;
+      const a = 0.04 + r() * 0.08;
+      g.strokeStyle = r() < 0.5 ? `rgba(60,36,20,${a})` : `rgba(255,220,180,${a * 0.6})`;
+      g.lineWidth = 0.6 + r() * 1.6;
+      g.beginPath();
+      g.moveTo(x, 0);
+      for (let y = 0; y <= S; y += 32) g.lineTo(x + Math.sin(y * 0.01 + j) * (1 + r() * 2), y);
+      g.stroke();
+    }
+    g.fillStyle = "rgba(25,16,10,0.7)";
+    g.fillRect(i * w, 0, 2, S);
+    bg.fillStyle = "#101010";
+    bg.fillRect(i * w, 0, 2.5, S);
+  }
+  noise(g, S, seed + 1, [[8, 0.12], [64, 0.08], [512, 0.08]], "soft-light");
+  return { map: texture(c, true), bump: texture(b, false) };
+}
+
+/** Pale oak floor planks: 0.18 m wide, staggered joints; tile 3.6 m. */
+export function oak() {
+  const S = 1024;
+  const [c, g] = canvas(S);
+  const r = rng(61);
+  const rows = 20;
+  const h = S / rows;
+  for (let i = 0; i < rows; i++) {
+    let x = -r() * S * 0.5;
+    while (x < S) {
+      const len = S * (0.3 + r() * 0.35);
+      const k = 0.86 + r() * 0.22;
+      g.fillStyle = `rgb(${186 * k},${150 * k},${112 * k})`;
+      g.fillRect(x, i * h, len, h);
+      for (let j = 0; j < 10; j++) {
+        g.strokeStyle = `rgba(90,60,35,${0.05 + r() * 0.08})`;
+        g.lineWidth = 0.8;
+        const y = i * h + r() * h;
+        g.beginPath();
+        g.moveTo(x, y);
+        g.bezierCurveTo(x + len * 0.3, y + (r() - 0.5) * 6, x + len * 0.6, y + (r() - 0.5) * 6, x + len, y);
+        g.stroke();
+      }
+      g.fillStyle = "rgba(40,28,18,0.55)";
+      g.fillRect(x, i * h, 1.5, h);
+      x += len;
+    }
+    g.fillStyle = "rgba(40,28,18,0.5)";
+    g.fillRect(0, i * h, S, 1.5);
+  }
+  noise(g, S, 62, [[4, 0.1], [32, 0.06]], "soft-light");
+  return texture(c, true);
+}
+
+/** Grass and earth seen from a distance; tile 8 m. */
+export function turf() {
+  const S = 1024;
+  const [c, g] = canvas(S);
+  g.fillStyle = "#4d5a2f";
+  g.fillRect(0, 0, S, S);
+  noise(g, S, 71, [[48, 0.22], [256, 0.2]], "overlay");
+  const r = rng(72);
+  for (let i = 0; i < 90000; i++) {
+    const x = r() * S, y = r() * S;
+    const t = r();
+    g.fillStyle = t < 0.6 ? `rgba(${70 + r() * 40},${90 + r() * 40},${40 + r() * 20},0.5)` : t < 0.85 ? `rgba(${120 + r() * 40},${110 + r() * 30},${60},0.4)` : "rgba(40,34,24,0.4)";
+    g.fillRect(x, y, 1 + r() * 2, 2 + r() * 3);
+  }
+  return texture(c, true);
+}
+
+/** Large sandstone pavers for the forecourt and path; tile 3.6 m (0.9 m stones). */
+export function pavers() {
+  const S = 1024;
+  const [c, g] = canvas(S);
+  const [b, bg] = canvas(S);
+  const r = rng(81);
+  const n = 4;
+  const w = S / n;
+  bg.fillStyle = "#909090";
+  bg.fillRect(0, 0, S, S);
+  for (let i = 0; i < n; i++)
+    for (let j = 0; j < n * 2; j++) {
+      const k = 0.88 + r() * 0.2;
+      g.fillStyle = `rgb(${172 * k},${162 * k},${146 * k})`;
+      const off = (i % 2) * w * 0.5;
+      g.fillRect(j * w * 0.5 + off - S * (j * w * 0.5 + off >= S ? 1 : 0), i * w, w * 0.5, w);
+    }
+  noise(g, S, 82, [[8, 0.2], [32, 0.15], [256, 0.14], [1024, 0.1]], "soft-light");
+  g.fillStyle = "rgba(50,45,40,0.7)";
+  bg.fillStyle = "#000";
+  for (let i = 0; i <= n; i++) {
+    g.fillRect(0, i * w - 2, S, 4);
+    bg.fillRect(0, i * w - 2, S, 4);
+    for (let j = 0; j <= n * 2; j++) {
+      const x = j * w * 0.5 + (i % 2) * w * 0.5;
+      g.fillRect((x % S) - 2, i * w, 4, w);
+      bg.fillRect((x % S) - 2, i * w, 4, w);
+    }
+  }
+  return { map: texture(c, true), bump: texture(b, false) };
+}
+
+/** Warm off-white plaster for gallery walls; tile 3.6 m. */
+export function plaster() {
+  const S = 512;
+  const [c, g] = canvas(S);
+  g.fillStyle = "#e4ddd1";
+  g.fillRect(0, 0, S, S);
+  noise(g, S, 91, [[4, 0.08], [16, 0.06], [128, 0.05], [512, 0.05]], "soft-light");
+  return texture(c, true);
 }

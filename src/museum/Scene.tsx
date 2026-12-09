@@ -5,10 +5,10 @@ import { Bloom, EffectComposer, N8AO, Noise, ToneMapping, Vignette } from "@reac
 import { BlendFunction, ToneMappingMode } from "postprocessing";
 import * as THREE from "three";
 import { Building } from "./Building";
-import { Courtyard } from "./Courtyard";
+import { Garden } from "./Garden";
 import { Landscape } from "./Landscape";
 import { Artworks } from "./Artworks";
-import { R_WALL, SKY_PROPS, SUN, WORK_COUNT, isInside, nearness, pose, walkS } from "./layout";
+import { SKY_PROPS, SUN, WORK_COUNT, nearness, pose } from "./layout";
 import { tour } from "./store";
 
 export function Scene({ onActive }: { onActive: (i: number) => void }) {
@@ -18,7 +18,7 @@ export function Scene({ onActive }: { onActive: (i: number) => void }) {
     if (import.meta.env.DEV) Object.assign(window, { __three: { scene, camera, THREE } });
   }, [scene, camera]);
   useEffect(() => {
-    scene.fog = new THREE.FogExp2("#9a8a8c", 0.0021);
+    scene.fog = new THREE.FogExp2("#a2969a", 0.0015);
   }, [scene]);
 
   return (
@@ -30,7 +30,7 @@ export function Scene({ onActive }: { onActive: (i: number) => void }) {
       <Lights />
       <Landscape />
       <Building />
-      <Courtyard />
+      <Garden />
       <Suspense fallback={null}>
         <Artworks />
       </Suspense>
@@ -45,14 +45,6 @@ function Lights() {
   useEffect(() => {
     if (sun.current) sun.current.target = target;
   }, [target]);
-  const lamps = useMemo(() => {
-    const out: [number, number, number][] = [];
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2 + 0.3;
-      out.push([Math.cos(a) * (R_WALL - 3.4), 3.6, Math.sin(a) * (R_WALL - 3.4)]);
-    }
-    return out;
-  }, []);
   return (
     <>
       <primitive object={target} />
@@ -63,19 +55,16 @@ function Lights() {
         intensity={2.6}
         castShadow
         shadow-mapSize={[2048, 2048]}
-        shadow-bias={-0.0004}
-        shadow-normalBias={0.05}
-        shadow-camera-left={-110}
-        shadow-camera-right={110}
-        shadow-camera-top={110}
-        shadow-camera-bottom={-110}
+        shadow-bias={-0.0003}
+        shadow-normalBias={0.04}
+        shadow-camera-left={-48}
+        shadow-camera-right={48}
+        shadow-camera-top={48}
+        shadow-camera-bottom={-48}
         shadow-camera-near={10}
         shadow-camera-far={420}
       />
       <hemisphereLight args={["#9fb0c8", "#3a3230", 0.35]} />
-      {lamps.map((p, i) => (
-        <pointLight key={i} position={p} color="#ffc98f" intensity={12} distance={16} decay={2} />
-      ))}
     </>
   );
 }
@@ -119,10 +108,9 @@ function Rig({ onActive }: { onActive: (i: number) => void }) {
     camera.position.copy(pos);
     camera.lookAt(look);
 
-    const s = walkS(p);
     let best = -1;
     for (let i = 0; i < WORK_COUNT; i++) {
-      tour.near[i] = isInside(p) && p > 0.5 ? nearness(s, i) : 0;
+      tour.near[i] = nearness(p, i);
       if (tour.near[i] > 0.55) best = i;
     }
     if (best !== active.current) {
@@ -146,7 +134,7 @@ function Effects() {
   return (
     <EffectComposer multisampling={4}>
       <N8AO aoRadius={1.6} intensity={2.2} distanceFalloff={1.2} quality="medium" halfRes />
-      <Bloom mipmapBlur luminanceThreshold={1} luminanceSmoothing={0.2} intensity={0.75} />
+      <Bloom mipmapBlur luminanceThreshold={1} luminanceSmoothing={0.2} intensity={0.55} />
       <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
       <Vignette offset={0.25} darkness={0.62} />
       <Noise premultiply blendFunction={BlendFunction.SOFT_LIGHT} opacity={0.1} />

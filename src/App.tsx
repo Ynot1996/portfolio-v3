@@ -75,7 +75,7 @@ export default function App() {
       <div className="stage">
         <Canvas
           shadows="soft"
-          dpr={tour.lite ? [1, 1.25] : [1, 1.75]}
+          dpr={tour.lite ? [1, 1.25] : [1, 1.5]}
           gl={{ antialias: false, powerPreference: "high-performance", stencil: false }}
           camera={{ fov: 42, near: 0.1, far: 4000, position: [-64, 24, 158] }}
         >
@@ -132,6 +132,7 @@ export default function App() {
             <p className="no">
               No. {String(shown + 1).padStart(2, "0")} <span>/ {String(works.length).padStart(2, "0")}</span>
             </p>
+            <p className="art">{work.art}</p>
             <h2>{work.title}</h2>
             <p className="meta">
               {work.role} · {work.period}

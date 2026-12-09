@@ -1,128 +1,153 @@
-// Dimensions of the museum, in metres, and the path the visitor walks.
-// The building is a ring around an open courtyard. The entrance faces +z,
-// and a causeway runs from it out across the lake.
+// The museum's plan, in metres, and the route the visitor walks.
+//
+// Asymmetric volumes wrap three sides of an open, double-height garden court:
+//   lobby (one storey, south) → west gallery (ground floor, works 1–2)
+//   → grand stair → north gallery (upper floor over the court, works 3–4)
+//   → a cantilevered room to the east (work 5) with a window onto the garden.
+// The east side of the court has no building, only a tall timber screen.
 import { CatmullRomCurve3, Vector3 } from "three";
 import { tour } from "./store";
 import { works } from "./works";
 
-export const R_GLASS = 14; // glass wall facing the courtyard
-export const R_WALL = 21; // inner face of the outer wall (works hang here)
-export const R_OUTER = 21.8; // outer face of the drum
-export const R_ROOF_IN = 13; // roof overhangs the glass into the courtyard
-export const R_PLINTH = 23.6;
-export const CEIL = 6.2;
-export const TOP = 7.2;
-export const DOOR_W = 3.6;
-export const DOOR_H = 3.8;
-export const VEST_END = 28; // z of the vestibule mouth and the doors
-export const WATER_Y = -0.55;
-export const WALK_R = 17.4;
-export const EYE = 1.68;
-export const ART_Y = 2.05;
-export const WALK_SPAN = Math.PI * 2 * 0.86;
-export const ENTRY = Math.PI / 2;
+export const L1 = 5; // upper floor level
+export const SLAB = 0.4;
+export const EYE = 1.7;
+export const ART_H = 1.95; // centre of a work above its floor
+export const ENTRY_X = -4;
 
-/** Sun direction for a low dusk sun, behind and to the left of the approach. */
-export const SUN = new Vector3(-0.55, 0.045, -0.83).normalize();
+/** The open garden court. */
+export const COURT = { x0: -8, x1: 9, z0: -6, z1: 7 };
+/** Building volumes (outer faces). */
+export const LOBBY = { x0: -15, x1: 9, z0: 7, z1: 14, h: 7.4 };
+export const WEST = { x0: -15, x1: -8, z0: -14, z1: 7, h: 10.6 };
+export const NORTH = { x0: -8, x1: 9, z0: -14, z1: -6, h: 10.6 };
+export const TOWER = { x0: -15, x1: -1, z0: -14, z1: -6, h: 14.2 };
+export const BOX = { x0: 9, x1: 20, z0: -14, z1: -3, y0: L1 - SLAB, y1: 10.4 };
+export const STAIR = { x0: -14.2, x1: -4, z0: -13.6, z1: -11 };
+export const WALL_T = 0.4;
 
+export const SUN = new Vector3(-0.62, 0.075, -0.78).normalize();
 export const SKY_PROPS = {
   distance: 3000,
   sunPosition: SUN.clone().multiplyScalar(100).toArray() as [number, number, number],
-  turbidity: 7,
-  rayleigh: 2.4,
-  mieCoefficient: 0.006,
-  mieDirectionalG: 0.86,
+  turbidity: 6,
+  rayleigh: 2.2,
+  mieCoefficient: 0.005,
+  mieDirectionalG: 0.85,
 };
 
-// Scroll ranges, as fractions of the whole tour.
-export const P_DOORS: [number, number] = [0.2, 0.3];
-const P_APPROACH = 0.3;
-const P_THRESHOLD = 0.44;
-const P_TURN = 0.52;
+/** Where each work hangs: centre point and the direction it faces. */
+export interface Hang {
+  pos: Vector3;
+  normal: Vector3;
+}
+const hang = (x: number, y: number, z: number, nx: number, nz: number): Hang => ({
+  pos: new Vector3(x, y, z),
+  normal: new Vector3(nx, 0, nz),
+});
+export const HANGS: Hang[] = [
+  hang(WEST.x0 + WALL_T, ART_H, 3, 1, 0),
+  hang(WEST.x0 + WALL_T, ART_H, -3.6, 1, 0),
+  hang(0.4, L1 + ART_H, NORTH.z0 + WALL_T, 0, 1),
+  hang(5.6, L1 + ART_H, NORTH.z0 + WALL_T, 0, 1),
+  hang(BOX.x1 - WALL_T, L1 + ART_H, -8.6, -1, 0),
+];
 export const WORK_COUNT = works.length;
 
-/** Walk fraction (0..1 around the ring) at which each work sits. */
-export const workS = (i: number) => (i + 0.5) / WORK_COUNT;
-/** Angle on the ring of the camera at walk fraction s. */
-export const thetaAt = (s: number) => ENTRY - s * WALK_SPAN;
-/** Works sit a little ahead of the spot where the visitor stops. */
-export const workTheta = (i: number) => thetaAt(workS(i));
+// ---------------------------------------------------------------------------
+// The route: keyframes hold a position and a look target over a span of p.
 
+interface Key {
+  p: [number, number];
+  pos: Vector3;
+  look: Vector3;
+  work?: number;
+}
 const v = (x: number, y: number, z: number) => new Vector3(x, y, z);
-const approach = new CatmullRomCurve3(
-  [v(-64, 24, 158), v(-30, 10, 100), v(-7, 3.4, 62), v(0, EYE + 0.05, 40), v(0, EYE, 31)],
-  false,
-  "centripetal",
-);
-const approachLook = new CatmullRomCurve3(
-  [v(0, 3, 0), v(0, 3, 0), v(0, 2.8, 12), v(0, 2.0, 24), v(0, 1.85, 22)],
-  false,
-  "centripetal",
-);
+const UP = new Vector3(0, 1, 0);
+
+/** Stand back from a work and frame it a little right of centre. */
+function view(i: number, p: [number, number]): Key {
+  const { pos, normal } = HANGS[i];
+  const floor = pos.y - ART_H;
+  const facing = normal.clone().negate();
+  const right = facing.clone().cross(UP).normalize();
+  const shift = tour.portrait ? 0 : 0.55;
+  return {
+    p,
+    work: i,
+    pos: pos.clone().addScaledVector(normal, 5.1).setY(floor + EYE),
+    look: pos.clone().addScaledVector(right, -shift),
+  };
+}
+
+function keys(): Key[] {
+  return [
+    { p: [0, 0], pos: v(-46, 17, 118), look: v(-2, 5, 0) },
+    { p: [0.1, 0.1], pos: v(-22, 7.5, 74), look: v(-3, 5, 0) },
+    { p: [0.19, 0.19], pos: v(-7, 2.4, 42), look: v(-4, 3, 14) },
+    { p: [0.26, 0.26], pos: v(ENTRY_X, EYE, 21), look: v(ENTRY_X, 1.9, 10) },
+    { p: [0.32, 0.32], pos: v(ENTRY_X + 0.5, EYE, 11.4), look: v(-1, 3.4, 0) },
+    { p: [0.355, 0.385], pos: v(0.8, EYE, 10.6), look: v(-0.4, 4.4, -4) },
+    { p: [0.425, 0.425], pos: v(-11.2, EYE, 9.6), look: v(-11.4, 1.9, 0) },
+    view(0, [0.46, 0.49]),
+    view(1, [0.525, 0.555]),
+    { p: [0.59, 0.59], pos: v(-13.3, EYE + 0.25, -12.3), look: v(-6, 3.2, -12.3) },
+    { p: [0.625, 0.625], pos: v(-8, 3.1 + EYE, -12.3), look: v(-2, 6.3, -12.3) },
+    { p: [0.655, 0.655], pos: v(-3, L1 + EYE, -11.6), look: v(1, L1 + 1.6, -8) },
+    view(2, [0.69, 0.72]),
+    view(3, [0.755, 0.785]),
+    { p: [0.82, 0.85], pos: v(4.4, L1 + EYE, -7.0), look: v(2.6, 1.0, 2.4) },
+    view(4, [0.885, 0.915]),
+    { p: [0.96, 1], pos: v(14.4, L1 + EYE, -6.4), look: v(12, L1 + 0.6, 12) },
+  ];
+}
+
+let cached: { portrait: boolean; keys: Key[]; curve: CatmullRomCurve3 } | null = null;
+function route() {
+  if (!cached || cached.portrait !== tour.portrait) {
+    const k = keys();
+    cached = { portrait: tour.portrait, keys: k, curve: new CatmullRomCurve3(k.map((x) => x.pos), false, "centripetal") };
+  }
+  return cached;
+}
 
 const ease = (t: number) => t * t * (3 - 2 * t);
 const clamp01 = (t: number) => Math.min(1, Math.max(0, t));
-const seg = (p: number, a: number, b: number) => clamp01((p - a) / (b - a));
-export const smooth = (a: number, b: number, x: number) => ease(seg(x, a, b));
+export const smooth = (a: number, b: number, x: number) => ease(clamp01((x - a) / (b - a)));
 
-/** How close the visitor is to work i (0..1) at walk fraction s. */
-export function nearness(s: number, i: number) {
-  return ease(clamp01(1 - Math.abs(s - workS(i)) / 0.085));
-}
+const dirA = new Vector3();
+const dirB = new Vector3();
 
-/** Walk fraction for tour progress p; slows down at each work. */
-export function walkS(p: number) {
-  const u = seg(p, P_TURN, 1);
-  const n = WORK_COUNT;
-  return u - Math.sin(2 * Math.PI * n * u - Math.PI) / (2 * Math.PI * n);
-}
-
-const tmp = new Vector3();
-const tangent = (theta: number) => tmp.set(Math.sin(theta), 0, -Math.cos(theta));
-
-function walkGaze(s: number, out: Vector3) {
-  const theta = thetaAt(s);
-  let near = 0;
-  for (let i = 0; i < WORK_COUNT; i++) near = Math.max(near, nearness(s, i));
-  // toward the courtyard → nearly square to the wall, a touch ahead so the work sits right of centre
-  const a = -0.2 + (Math.PI / 2 - (tour.portrait ? 0 : 0.1) + 0.2) * near;
-  const t = tangent(theta).clone();
-  const radial = new Vector3(Math.cos(theta), 0, Math.sin(theta));
-  out.copy(t.multiplyScalar(Math.cos(a)).add(radial.multiplyScalar(Math.sin(a))));
-  out.y = tour.portrait ? 0.06 - 0.2 * near : 0.06 + 0.04 * near;
-  return out.normalize();
-}
-
-/** Camera position and look target for tour progress p (0..1). */
+/** Camera position and look target at tour progress p (0..1). */
 export function pose(p: number, pos: Vector3, look: Vector3) {
-  if (p <= P_APPROACH) {
-    const u = ease(seg(p, 0, P_APPROACH));
-    approach.getPoint(u, pos);
-    approachLook.getPoint(u, look);
+  const { keys: k, curve } = route();
+  const n = k.length;
+  let i = 0;
+  while (i < n - 1 && p >= k[i + 1].p[0]) i++;
+  const a = k[i];
+  if (p <= a.p[1] || i === n - 1) {
+    pos.copy(a.pos);
+    look.copy(a.look);
     return;
   }
-  if (p <= P_THRESHOLD) {
-    const u = ease(seg(p, P_APPROACH, P_THRESHOLD));
-    pos.set(0, EYE, 31 + (19.6 - 31) * u);
-    look.set(0, 1.85 + (3.4 - 1.85) * u, 22 + (0 - 22) * Math.min(1, u * 1.4));
-    return;
-  }
-  if (p <= P_TURN) {
-    const u = ease(seg(p, P_THRESHOLD, P_TURN));
-    pos.set(0, EYE, 19.6 + (WALK_R - 19.6) * u);
-    const from = new Vector3(0, 3.4 - EYE, -19.6).normalize();
-    const to = walkGaze(0, new Vector3());
-    const dir = from.lerp(to, u).normalize();
-    look.copy(pos).add(dir);
-    return;
-  }
-  const s = walkS(p);
-  const theta = thetaAt(s);
-  let near = 0;
-  for (let i = 0; i < WORK_COUNT; i++) near = Math.max(near, nearness(s, i));
-  const r = WALK_R - 1.8 * near; // step back toward the glass to take a work in
-  pos.set(Math.cos(theta) * r, EYE, Math.sin(theta) * r);
-  look.copy(pos).add(walkGaze(s, new Vector3()));
+  const b = k[i + 1];
+  const u = ease(clamp01((p - a.p[1]) / (b.p[0] - a.p[1])));
+  curve.getPoint((i + u) / (n - 1), pos);
+  dirA.subVectors(a.look, a.pos).normalize();
+  dirB.subVectors(b.look, b.pos).normalize();
+  look.copy(pos).add(dirA.lerp(dirB, u).normalize());
 }
 
-export const isInside = (p: number) => p > P_THRESHOLD - 0.02;
+/** How strongly the visitor is attending to work i (0..1). */
+export function nearness(p: number, i: number) {
+  const key = route().keys.find((k) => k.work === i)!;
+  const [a, b] = key.p;
+  if (p >= a && p <= b) return 1;
+  const d = p < a ? a - p : p - b;
+  return ease(clamp01(1 - d / 0.022));
+}
+
+/** Glass doors slide open as the visitor reaches them. */
+export const P_DOORS: [number, number] = [0.215, 0.255];
+export const isOutside = (p: number) => p < 0.3;
