@@ -1,0 +1,17 @@
+// Shared, mutable tour state. Read every frame, so it lives outside React.
+import { works } from "./works";
+
+const params = new URLSearchParams(location.search);
+const fixed = params.get("p");
+
+export const tour = {
+  /** Where the scroll says the visitor should be (0..1). */
+  target: fixed ? Number(fixed) : 0,
+  /** Where the visitor is now, eased toward target. */
+  p: fixed ? Number(fixed) : 0,
+  /** ?p=0.4 pins the tour at one spot, for screenshots. */
+  pinned: fixed !== null,
+  near: new Float32Array(works.length),
+  lite: params.has("lite") || matchMedia("(pointer: coarse)").matches,
+  portrait: false,
+};
