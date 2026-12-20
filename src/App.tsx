@@ -9,17 +9,17 @@ import { SITE, workUrl, works } from "./museum/works";
 import "./museum.css";
 
 export default function App() {
-  const [entered, setEntered] = useState(tour.pinned);
   const [sound, setSound] = useState(false);
+  const wantSound = useRef(true); // music starts with the first click, tap or key; the button turns it off
   const [active, setActive] = useState(-1);
   const [shown, setShown] = useState(-1); // last work shown, kept while the card fades out
   const ambient = useMemo(() => new Ambient(), []);
   const title = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLDivElement>(null);
 
-  // scroll drives the tour once the visitor has entered
+  // scroll drives the tour
   useEffect(() => {
-    if (!entered || tour.pinned) return;
+    if (tour.pinned) return;
     document.documentElement.classList.add("can-scroll");
     const lenis = new Lenis({ lerp: 0.085, wheelMultiplier: 0.85, touchMultiplier: 1.4 });
     lenis.on("scroll", () => {
@@ -35,7 +35,26 @@ export default function App() {
       cancelAnimationFrame(raf);
       lenis.destroy();
     };
-  }, [entered]);
+  }, []);
+
+  // browsers only allow audio after the visitor does something, so start the
+  // music on their first click, tap or key press (unless they muted it first)
+  useEffect(() => {
+    if (tour.pinned) return;
+    const first = (e: Event) => {
+      off();
+      // a first click on the sound button itself is handled by the button
+      if (e.target instanceof Element && e.target.closest(".sound")) return;
+      if (wantSound.current && !ambient.playing) {
+        ambient.start();
+        setSound(true);
+      }
+    };
+    const events = ["pointerdown", "keydown", "touchend"] as const;
+    const off = () => events.forEach((e) => window.removeEventListener(e, first, true));
+    events.forEach((e) => window.addEventListener(e, first, true));
+    return off;
+  }, [ambient]);
 
   // overlay text follows the tour without re-rendering React every frame
   useEffect(() => {
@@ -55,16 +74,10 @@ export default function App() {
     return () => cancelAnimationFrame(raf);
   }, []);
 
-  const enter = (withSound: boolean) => {
-    setEntered(true);
-    if (withSound) {
-      ambient.start();
-      setSound(true);
-    }
-  };
   const toggleSound = () => {
     if (sound) ambient.stop();
     else ambient.start();
+    wantSound.current = !sound;
     setSound(!sound);
   };
 
@@ -88,9 +101,9 @@ export default function App() {
         </Canvas>
       </div>
 
-      <div className="scroll-space" style={{ height: entered && !tour.pinned ? "2600vh" : "100vh" }} />
+      <div className="scroll-space" style={{ height: tour.pinned ? "100vh" : "2600vh" }} />
 
-      <header className={`top ${entered ? "in" : ""}`}>
+      <header className="top">
         <a className="mark" href={SITE}>
           Tony Kang
         </a>
@@ -104,24 +117,23 @@ export default function App() {
             aria-pressed={sound}
             aria-label={sound ? "Turn sound off" : "Turn sound on"}
           >
-            <span className="bars" aria-hidden>
-              <i />
-              <i />
-              <i />
-              <i />
-            </span>
+            <svg className="speaker" viewBox="0 0 24 24" aria-hidden>
+              <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" />
+              {sound ? (
+                <path className="waves" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" />
+              ) : (
+                <path className="waves" d="M16 9.5l5 5M21 9.5l-5 5" />
+              )}
+            </svg>
             {sound ? "Sound on" : "Sound off"}
           </button>
         </nav>
       </header>
 
-      <div className={`title-shell ${entered ? "in" : ""}`}>
+      <div className="title-shell">
         <div ref={title} className="title">
           <p className="eyebrow">Selected works · 2025 – 2026</p>
-          <h1>
-            Tony Kang
-            <em>a building to walk through</em>
-          </h1>
+          <h1>Tony Kang</h1>
           <p className="hint">Scroll to approach</p>
         </div>
       </div>
@@ -150,21 +162,6 @@ export default function App() {
         <div ref={bar} />
       </div>
 
-      {!entered && (
-        <div className="gate">
-          <div className="gate-inner">
-            <p className="eyebrow">Tony Kang · Selected works</p>
-            <h1>A building to walk through</h1>
-            <p className="sub">Seven projects, hung around a quiet garden court.</p>
-            <div className="choices">
-              <button onClick={() => enter(true)}>Enter with sound</button>
-              <button className="ghost" onClick={() => enter(false)}>
-                Enter in silence
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </>
   );
 }
