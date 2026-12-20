@@ -3,9 +3,9 @@ import { useFrame } from "@react-three/fiber";
 import { Sky } from "@react-three/drei";
 import * as THREE from "three";
 import { ENTRY_X, LOBBY, SKY_PROPS } from "./layout";
-import { MEADOW, grass, tree } from "./plants";
+import { MEADOW, OAK, grass, tree } from "./plants";
 import { pavers, rng, turf } from "./textures";
-import { forest, groundHeight } from "./forest";
+import { LONE_OAKS, countryside, fieldTint, groundHeight } from "./countryside";
 
 const PATH_END = 170;
 const PATH_W = 3.6;
@@ -15,18 +15,25 @@ export function Landscape() {
   const scene = useMemo(() => {
     const g = new THREE.Group();
 
-    // meadow ground
+    // the ground: vertices packed close near the museum and looser far out,
+    // so the lake shore and the hedges sit on it cleanly
     const t = turf();
-    t.repeat.set(700, 700);
-    const gg = new THREE.PlaneGeometry(4200, 4200, 320, 320);
+    t.repeat.set(1, 1);
+    const SEG = 320;
+    const spread = (u: number) => Math.sign(u) * (640 * Math.abs(u) + 1460 * Math.abs(u) ** 3);
+    const gg = new THREE.PlaneGeometry(2, 2, SEG, SEG);
     const gp = gg.getAttribute("position") as THREE.BufferAttribute;
+    const guv = gg.getAttribute("uv") as THREE.BufferAttribute;
     const tint: number[] = [];
+    const crop = new THREE.Color();
     for (let i = 0; i < gp.count; i++) {
-      const x = gp.getX(i), y = gp.getY(i);
-      gp.setZ(i, groundHeight(x, -y)); // plane is laid flat: its y is -z
+      const x = spread(gp.getX(i)), y = spread(gp.getY(i));
+      gp.setXYZ(i, x, y, groundHeight(x, -y)); // plane is laid flat: its y is -z
+      guv.setXY(i, x / 6, y / 6);
       const n = 0.5 * Math.sin(x * 0.043 + Math.sin(y * 0.021) * 2) + 0.35 * Math.sin(y * 0.067 + 1.7) * Math.sin(x * 0.029) + 0.2 * Math.sin((x + y) * 0.11);
       const k = 0.82 + n * 0.16;
-      tint.push(k * (1 + n * 0.05), k, k * (1 - n * 0.06));
+      fieldTint(x, -y, crop);
+      tint.push(k * (1 + n * 0.05) * crop.r, k * crop.g, k * (1 - n * 0.06) * crop.b);
     }
     gg.setAttribute("color", new THREE.Float32BufferAttribute(tint, 3));
     gg.computeVertexNormals();
@@ -78,10 +85,11 @@ export function Landscape() {
     // trees: an avenue beside the path, a few around the building
     const r = rng(1234);
     const kinds = [0, 1, 2, 3].map((i) => tree(MEADOW, 300 + i));
-    const plant = (x: number, z: number, s: number) => {
-      const tr = kinds[Math.floor(r() * kinds.length)].clone();
+    const oaks = [0, 1].map((i) => tree(OAK, 500 + i));
+    const plant = (x: number, z: number, s: number, from = kinds) => {
+      const tr = from[Math.floor(r() * from.length)].clone();
       tr.traverse((o) => (o.castShadow = false));
-      tr.position.set(x, 0, z);
+      tr.position.set(x, groundHeight(x, z), z);
       tr.scale.setScalar(s);
       tr.rotation.y = r() * Math.PI * 2;
       g.add(tr);
@@ -89,9 +97,11 @@ export function Landscape() {
     for (let z = 52; z < 150; z += 16 + r() * 8) plant(ENTRY_X + 10 + r() * 8, z, 0.9 + r() * 0.4);
     for (const [x, z, s] of [[21, 12, 0.9], [27, -2, 1.2], [-23, -4, 1.2], [-26, 10, 1.0], [-19, -20, 1.3], [4, -24, 1.2], [16, -22, 1.0]])
       plant(x, z, s);
+    for (const [x, z, s] of LONE_OAKS) plant(x, z, s, oaks);
 
-    // the woods: a clearing at the foot of low wooded hills
-    g.add(forest().group);
+    // the countryside: a lake to the west, hedged fields and low hills
+    const land = countryside();
+    g.add(land.group);
 
     // grass near the path and around the building
     const blades = grass(
@@ -108,11 +118,12 @@ export function Landscape() {
     );
     g.add(blades.mesh);
 
-    return { group: g, time: blades.time, hills: hillsGeometry() };
+    return { group: g, time: blades.time, ripple: land.ripple, hills: hillsGeometry() };
   }, []);
 
   useFrame((s) => {
     scene.time.value = s.clock.elapsedTime;
+    scene.ripple.offset.set(s.clock.elapsedTime * 0.006, s.clock.elapsedTime * 0.004);
   });
 
   return (
@@ -120,7 +131,7 @@ export function Landscape() {
       <Sky {...SKY_PROPS} />
       <primitive object={scene.group} />
       <mesh geometry={scene.hills} position-y={-0.5}>
-        <meshStandardMaterial color="#363a3a" roughness={1} side={THREE.DoubleSide} />
+        <meshStandardMaterial color="#4b5440" roughness={1} side={THREE.DoubleSide} />
       </mesh>
     </group>
   );

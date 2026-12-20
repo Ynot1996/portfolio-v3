@@ -32,6 +32,12 @@ export const MEADOW: TreeKind = {
   bark: "#2f2925", glow: "#1d1a08",
 };
 
+export const OAK: TreeKind = {
+  trunk: 3, radius: 0.36, depth: 5, flatten: 0.85, tilt: 0.55, leaf: 0.22, perTip: 64,
+  colours: ["#4f6128", "#5b6d2c", "#46562a", "#667530", "#58682a", "#7a7a32"],
+  bark: "#2c2621", glow: "#141a06",
+};
+
 let leafAlpha: THREE.Texture | null = null;
 const alpha = () => (leafAlpha ??= leaf());
 

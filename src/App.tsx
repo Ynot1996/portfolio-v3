@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas } from "@react-three/fiber";
 import Lenis from "lenis";
 import { Scene, type Quality } from "./museum/Scene";
-import { Ambient } from "./museum/ambient";
+import { Ambient, MUSIC_CREDIT } from "./museum/ambient";
 import { tour } from "./museum/store";
 import { smooth } from "./museum/layout";
 import { SITE, workUrl, works } from "./museum/works";
@@ -136,6 +136,7 @@ export default function App() {
             onClick={toggleSound}
             aria-pressed={sound}
             aria-label={sound ? "Turn sound off" : "Turn sound on"}
+            title={MUSIC_CREDIT}
           >
             <svg className="speaker" viewBox="0 0 24 24" aria-hidden>
               <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" />
