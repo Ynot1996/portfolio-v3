@@ -9,12 +9,15 @@ export type Hole = [a0: number, a1: number, y0: number, y1: number];
 export class Kit<K extends string> {
   private parts = new Map<K, THREE.BufferGeometry[]>();
   glass: { w: number; h: number; pos: THREE.Vector3; rotY: number }[] = [];
+  /** Every box and pane, for walking into: x0, y0, z0, x1, y1, z1. */
+  solids: [number, number, number, number, number, number][] = [];
 
   box(mat: K, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, tile = 3.6) {
     const [ax, bx] = x0 < x1 ? [x0, x1] : [x1, x0];
     const [ay, by] = y0 < y1 ? [y0, y1] : [y1, y0];
     const [az, bz] = z0 < z1 ? [z0, z1] : [z1, z0];
     if (bx - ax < 1e-3 || by - ay < 1e-3 || bz - az < 1e-3) return;
+    this.solids.push([ax, ay, az, bx, by, bz]);
     const g = new THREE.BoxGeometry(bx - ax, by - ay, bz - az);
     g.translate((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2);
     boxUV(g, tile);
@@ -75,6 +78,7 @@ export class Kit<K extends string> {
       if (axis === "x") this.box(frame, a0, y - 0.04, fixed - 0.06, a1, y + 0.04, fixed + 0.06);
       else this.box(frame, fixed - 0.06, y - 0.04, a0, fixed + 0.06, y + 0.04, a1);
     }
+    this.solids.push(axis === "x" ? [a0, y0, fixed - 0.05, a1, y1, fixed + 0.05] : [fixed - 0.05, y0, a0, fixed + 0.05, y1, a1]);
     const w = a1 - a0, h = y1 - y0;
     const mid = (a0 + a1) / 2, ym = (y0 + y1) / 2;
     this.glass.push(

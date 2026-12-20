@@ -1,11 +1,13 @@
 import { useMemo } from "react";
 import { useFrame } from "@react-three/fiber";
-import { Sky } from "@react-three/drei";
 import * as THREE from "three";
-import { ENTRY_X, LOBBY, SKY_PROPS } from "./layout";
+import { ENTRY_X, LOBBY } from "./layout";
+import { seasonal } from "./weather";
 import { MEADOW, OAK, grass, tree } from "./plants";
 import { pavers, rng, turf } from "./textures";
 import { LONE_OAKS, countryside, fieldTint, groundHeight } from "./countryside";
+import { POOL, approach } from "./approach";
+import { Painter, at, person } from "./life";
 
 const PATH_END = 170;
 const PATH_W = 3.6;
@@ -37,7 +39,7 @@ export function Landscape() {
     }
     gg.setAttribute("color", new THREE.Float32BufferAttribute(tint, 3));
     gg.computeVertexNormals();
-    const ground = new THREE.Mesh(gg, new THREE.MeshStandardMaterial({ map: t, vertexColors: true, roughness: 1, envMapIntensity: 0.4 }));
+    const ground = new THREE.Mesh(gg, seasonal(new THREE.MeshStandardMaterial({ map: t, vertexColors: true, roughness: 1, envMapIntensity: 0.4 }), "ground"));
     ground.rotation.x = -Math.PI / 2;
     ground.position.y = -0.03;
     ground.receiveShadow = true;
@@ -86,6 +88,10 @@ export function Landscape() {
     const r = rng(1234);
     const kinds = [0, 1, 2, 3].map((i) => tree(MEADOW, 300 + i));
     const oaks = [0, 1].map((i) => tree(OAK, 500 + i));
+    for (const t of [...kinds, ...oaks])
+      t.traverse((o) => {
+        if (o instanceof THREE.InstancedMesh) seasonal(o.material as THREE.Material, "leaves");
+      });
     const plant = (x: number, z: number, s: number, from = kinds) => {
       const tr = from[Math.floor(r() * from.length)].clone();
       tr.traverse((o) => (o.castShadow = false));
@@ -95,7 +101,7 @@ export function Landscape() {
       g.add(tr);
     };
     for (let z = 52; z < 150; z += 16 + r() * 8) plant(ENTRY_X + 10 + r() * 8, z, 0.9 + r() * 0.4);
-    for (const [x, z, s] of [[21, 12, 0.9], [27, -2, 1.2], [-23, -4, 1.2], [-26, 10, 1.0], [-19, -20, 1.3], [4, -24, 1.2], [16, -22, 1.0]])
+    for (const [x, z, s] of [[-23, -4, 1.2], [-26, 10, 1.0], [-19, -20, 1.3], [4, -24, 1.2], [16, -22, 1.0]])
       plant(x, z, s);
     for (const [x, z, s] of LONE_OAKS) plant(x, z, s, oaks);
 
@@ -103,32 +109,48 @@ export function Landscape() {
     const land = countryside();
     g.add(land.group);
 
+    // the approach: pool, borders, sculptures; and visitors, a few indoors too
+    const crowd = new Painter();
+    g.add(approach(land.water, crowd));
+    person(crowd, 41, "look", at(-6, 0.02, 8.9, 0, Math.PI)); // lobby, looking into the garden
+    person(crowd, 42, "look", at(-1.5, 0.02, -8.9, 0, Math.PI)); // café
+    person(crowd, 43, "stand", at(0.6, 0.02, -8.6, 0, -2.4), 0.93);
+    const people = new THREE.Mesh(crowd.merge(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, envMapIntensity: 0.5 }));
+    people.castShadow = true;
+    people.receiveShadow = true;
+    g.add(people);
+
     // grass near the path and around the building
     const blades = grass(
       [
         [ENTRY_X - 16, FORE.z1, ENTRY_X + 16, 85],
         [FORE.x0 - 10, -22, FORE.x0, FORE.z1],
-        [FORE.x1, -22, FORE.x1 + 14, FORE.z1],
+        [FORE.x1, -22, FORE.x1 + 6, 7.6],
+        [FORE.x1, 13.6, FORE.x1 + 6, FORE.z1],
         [-25, -24, 25, -15],
       ],
       52000,
       9,
-      [[ENTRY_X - PATH_W / 2 - 0.2, FORE.z1 - 1, ENTRY_X + PATH_W / 2 + 0.2, 200]],
+      [
+        [ENTRY_X - PATH_W / 2 - 0.2, FORE.z1 - 1, ENTRY_X + PATH_W / 2 + 0.2, 200],
+        [POOL.x0 - 0.6, POOL.z0 - 0.6, POOL.x1 + 1.6, POOL.z1 + 0.6],
+        [ENTRY_X + 2.1, 32, ENTRY_X + 6.4, 200],
+      ],
       0.36,
     );
     g.add(blades.mesh);
 
-    return { group: g, time: blades.time, ripple: land.ripple, hills: hillsGeometry() };
+    return { group: g, time: blades.time, ripple: land.ripple, swim: land.swim, hills: hillsGeometry() };
   }, []);
 
   useFrame((s) => {
     scene.time.value = s.clock.elapsedTime;
     scene.ripple.offset.set(s.clock.elapsedTime * 0.006, s.clock.elapsedTime * 0.004);
+    scene.swim(s.clock.elapsedTime);
   });
 
   return (
     <group>
-      <Sky {...SKY_PROPS} />
       <primitive object={scene.group} />
       <mesh geometry={scene.hills} position-y={-0.5}>
         <meshStandardMaterial color="#4b5440" roughness={1} side={THREE.DoubleSide} />

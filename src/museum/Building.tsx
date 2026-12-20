@@ -5,6 +5,7 @@ import { BOX, COURT, ENTRY_X, L1, LOBBY, NORTH, P_DOORS, STAIR, TOWER, WALL_T as
 import { Kit } from "./kit";
 import { concrete, oak, plaster, stoneFloor, timber } from "./textures";
 import { tour } from "./store";
+import { world } from "./collide";
 
 type M = "concrete" | "concreteIn" | "plaster" | "timber" | "charred" | "slats" | "oak" | "stone" | "bronze" | "lit" | "lantern";
 const WARM = new THREE.Color("#ffbf80");
@@ -47,7 +48,6 @@ function build() {
   k.box("bronze", ENTRY_X - 2.04, 0, L.z1 - h - 0.08, ENTRY_X - 1.96, 3.6, L.z1 - h + 0.08);
   k.box("bronze", ENTRY_X + 1.96, 0, L.z1 - h - 0.08, ENTRY_X + 2.04, 3.6, L.z1 - h + 0.08);
   k.wallX("concrete", L.x1 - h, T, L.z0, L.z1, 0, L.h, [[8.6, 12.4, 0, 4.4]]);
-  k.curtain("bronze", "z", L.x1 - h, 8.6, 12.4, 0, 4.4, 1.9);
   k.box("concrete", L.x0, L.h - 0.4, L.z0, L.x1, L.h, L.z1);
   k.box("slats", L.x0 + T, L.h - 0.46, L.z0, L.x1 - T, L.h - 0.4, L.z1 - T);
   k.box("stone", L.x0 + T, -0.1, L.z0, L.x1 - T, 0.012, L.z1 - T);
@@ -159,6 +159,8 @@ function build() {
 export function Building() {
   const { group, glass } = useMemo(() => {
     const k = build();
+    // what a walking visitor bumps into; plus the glass round the stair well
+    world.boxes = [...k.solids, [WEST.x0 + T, L1, STAIR.z1 - 0.05, STAIR.x1, L1 + 1.1, STAIR.z1 + 0.05]];
     return { group: k.build(materials(), { lit: false, plaster: false, oak: false, stone: false }), glass: k.glass };
   }, []);
 
@@ -175,7 +177,7 @@ export function Building() {
   const left = useRef<THREE.Mesh>(null);
   const right = useRef<THREE.Mesh>(null);
   useFrame(() => {
-    const o = smooth(P_DOORS[0], P_DOORS[1], tour.p) * 1.95;
+    const o = (tour.mode === "walk" ? tour.door : smooth(P_DOORS[0], P_DOORS[1], tour.p)) * 1.95;
     if (left.current) left.current.position.x = ENTRY_X - 1 - o;
     if (right.current) right.current.position.x = ENTRY_X + 1 + o;
   });

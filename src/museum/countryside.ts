@@ -4,8 +4,11 @@
 // a handful of shapes grown in code, finer near the building than far away.
 import * as THREE from "three";
 import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { ENTRY_X } from "./layout";
+import { ANNEX, ENTRY_X } from "./layout";
 import { rng } from "./textures";
+import { seasonal } from "./weather";
+import { cow, duck, swan } from "./life";
+import { village, type Site } from "./village";
 
 const sm = THREE.MathUtils.smoothstep;
 
@@ -22,7 +25,8 @@ export function lake(x: number, z: number) {
   return (1 + wobble - Math.hypot(dx, dz)) * 100;
 }
 
-const fromBuilding = (x: number, z: number) => Math.hypot(x - 2, z + 2);
+/** Metres from the museum and its east wing. */
+const fromBuilding = (x: number, z: number) => Math.min(Math.hypot(x - 2, z + 2), Math.max(0, Math.hypot(x - ANNEX.x, z - ANNEX.z) - 10));
 const PATH = { z0: 14, z1: 175 };
 function fromPath(x: number, z: number) {
   const dz = z < PATH.z0 ? z - PATH.z0 : z > PATH.z1 ? z - PATH.z1 : 0;
@@ -75,11 +79,13 @@ export function fieldTint(x: number, z: number, out: THREE.Color) {
 }
 
 // the meadow between the path and the lake stays open, so the water is in view
+let sites: Site[] = [];
+const onSite = (x: number, z: number, pad: number) => sites.some((s) => Math.hypot(x - s.x, z - s.z) < s.r + pad);
 const hedgeAllowed = (x: number, z: number) =>
-  lake(x, z) < -5 && fromBuilding(x, z) > 62 && fromPath(x, z) > 18 && Math.hypot(x, z) < 480 && !(x < ENTRY_X && z > -70 && z < 210);
+  !onSite(x, z, 3) && lake(x, z) < -5 && fromBuilding(x, z) > 62 && fromPath(x, z) > 18 && Math.hypot(x, z) < 480 && !(x < ENTRY_X && z > -70 && z < 210);
 
 /** Single oaks standing in the meadows near the museum (grown leaf by leaf in Landscape). */
-export const LONE_OAKS: [number, number, number][] = [[-46, 28, 1.25], [-30, -34, 1.15], [36, 42, 1.2], [44, 112, 1.15], [-72, 150, 1.1]];
+export const LONE_OAKS: [number, number, number][] = [[-46, 28, 1.25], [-30, -34, 1.15], [56, 54, 1.2], [44, 112, 1.15], [-72, 150, 1.1]];
 
 // ---------------------------------------------------------------- shapes
 
@@ -220,7 +226,7 @@ function water() {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat);
   m.rotation.x = -Math.PI / 2;
   m.position.set(LAKE.x, WATER_Y, LAKE.z);
-  return { mesh: m, ripple: map };
+  return { mesh: m, ripple: map, mat };
 }
 
 // ---------------------------------------------------------------- placing
@@ -267,12 +273,16 @@ const NEAR = 220;
 export function countryside() {
   const r = rng(5151);
   const group = new THREE.Group();
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, envMapIntensity: 0.35 });
+  const farms = village(groundHeight);
+  sites = farms.sites;
+  group.add(farms.mesh);
+  const mat = seasonal(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, envMapIntensity: 0.35 }), "foliage");
+  const fleece = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, envMapIntensity: 0.35 });
   const pick = (list: string[]) => new THREE.Color(list[Math.floor(r() * list.length)]).multiplyScalar(0.85 + r() * 0.3);
 
   const trees: Spot[] = [];
   const addTree = (x: number, z: number, size = 1) => {
-    if (fromBuilding(x, z) < 130) return; // near the museum, only the leafy lone oaks
+    if (fromBuilding(x, z) < 130 || onSite(x, z, 2)) return; // near the museum, only the leafy lone oaks
     const s = size * (0.8 + r() * 0.45);
     trees.push({ x, y: groundHeight(x, z) - 0.3, z, turn: r() * Math.PI * 2, scale: [s, s * (0.9 + r() * 0.25), s], colour: pick(LEAVES) });
   };
@@ -339,15 +349,50 @@ export function countryside() {
     return Math.min(Math.abs(u - Math.round(u)) * FIELD.w, Math.abs(w - Math.round(w)) * FIELD.d) < 4;
   };
   for (let tries = 0; flock.length < 26 && tries < 500; tries++) {
-    const x = 62 + (r() - 0.5) * 70, z = 78 + (r() - 0.5) * 60;
+    const x = 100 + (r() - 0.5) * 60, z = 100 + (r() - 0.5) * 50;
     if (onHedge(x, z) || farmland(x, z) < 0.9) continue;
     const s = 0.9 + r() * 0.2;
     flock.push({ x, y: groundHeight(x, z), z, turn: r() * Math.PI * 2, scale: [s, s, s], colour: new THREE.Color(1, 1, 1).multiplyScalar(0.9 + r() * 0.12) });
   }
-  patches(group, sheep(), mat, flock, 400);
+  patches(group, sheep(), fleece, flock, 400);
+
+  // a herd of Friesians on the rise to the east
+  const herd: Spot[] = [];
+  for (let tries = 0; herd.length < 14 && tries < 500; tries++) {
+    const x = 128 + (r() - 0.5) * 70, z = 18 + (r() - 0.5) * 50;
+    if (onHedge(x, z) || farmland(x, z) < 0.9) continue;
+    herd.push({ x, y: groundHeight(x, z), z, turn: r() * Math.PI * 2, scale: [1, 1, 1], colour: new THREE.Color(1, 1, 1) });
+  }
+  patches(group, cow(77), fleece, herd, 400);
+
+  // swans and ducks drifting near the east shore
+  const birds: { mesh: THREE.Mesh; cx: number; cz: number; rad: number; speed: number; phase: number }[] = [];
+  const birdMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
+  const swanGeo = swan(), drake = duck(true), hen = duck(false);
+  const flocks = [
+    { cx: -82, cz: 18, n: 3, geo: swanGeo, rad: 9 },
+    { cx: -95, cz: 58, n: 2, geo: swanGeo, rad: 6 },
+    { cx: -74, cz: -22, n: 6, geo: null, rad: 5 },
+  ];
+  for (const f of flocks)
+    for (let i = 0; i < f.n; i++) {
+      const mesh = new THREE.Mesh(f.geo ?? (i % 2 ? drake : hen), birdMat);
+      mesh.castShadow = false;
+      group.add(mesh);
+      birds.push({ mesh, cx: f.cx + (r() - 0.5) * 4, cz: f.cz + (r() - 0.5) * 4, rad: f.rad * (0.6 + r() * 0.6), speed: (0.025 + r() * 0.02) * (r() < 0.5 ? -1 : 1), phase: r() * Math.PI * 2 });
+    }
+  const swim = (t: number) => {
+    for (const b of birds) {
+      const a = b.phase + t * b.speed;
+      b.mesh.position.set(b.cx + Math.cos(a) * b.rad, WATER_Y - 0.02 + Math.sin(t * 1.3 + b.phase) * 0.02, b.cz + Math.sin(a) * b.rad * 0.7);
+      // face along the circle
+      b.mesh.rotation.y = -Math.atan2(Math.cos(a) * 0.7 * Math.sign(b.speed), -Math.sin(a) * Math.sign(b.speed));
+    }
+  };
+  swim(0);
 
   const lakeWater = water();
   group.add(lakeWater.mesh);
 
-  return { group, ripple: lakeWater.ripple, trees: trees.length, hedges: hedges.length };
+  return { group, ripple: lakeWater.ripple, water: lakeWater.mat, swim, trees: trees.length, hedges: hedges.length };
 }

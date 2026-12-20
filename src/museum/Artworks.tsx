@@ -43,7 +43,8 @@ function Artwork({ index, art, url }: { index: number; art: Painting; url: strin
     }
   });
 
-  const open = () => window.open(url, "_blank", "noopener");
+  // a drag to look around in walk mode is not a click
+  const open = (e: { delta: number }) => e.delta < 6 && window.open(url, "_blank", "noopener");
   const hover = (on: boolean) => () => (document.body.style.cursor = on ? "pointer" : "");
   const mount = art.mount ? 0.2 : 0;
   const rim = art.frame === "none" ? 0 : 0.05;

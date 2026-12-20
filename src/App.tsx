@@ -6,6 +6,7 @@ import { Ambient, MUSIC_CREDIT } from "./museum/ambient";
 import { tour } from "./museum/store";
 import { smooth } from "./museum/layout";
 import { SITE, workUrl, works } from "./museum/works";
+import { WeatherCard } from "./WeatherCard";
 import "./museum.css";
 
 const GLIDE_MIN_S = 3;
@@ -25,6 +26,10 @@ export default function App() {
   const [shown, setShown] = useState(-1); // last work shown, kept while the card fades out
   const ambient = useMemo(() => new Ambient(), []);
   const title = useRef<HTMLDivElement>(null);
+  const lenisRef = useRef<Lenis | null>(null);
+  const [walking, setWalking] = useState(false);
+  const [veil, setVeil] = useState(false);
+  const touch = useMemo(() => matchMedia("(pointer: coarse)").matches, []);
   const bar = useRef<HTMLDivElement>(null);
 
   // scroll drives the tour
@@ -32,6 +37,7 @@ export default function App() {
     if (tour.pinned) return;
     document.documentElement.classList.add("can-scroll");
     const lenis = new Lenis({ lerp: 0.085, wheelMultiplier: 0.85, touchMultiplier: 1.4 });
+    lenisRef.current = lenis;
     lenis.on("scroll", () => {
       tour.target = lenis.limit > 0 ? lenis.scroll / lenis.limit : 0;
     });
@@ -51,6 +57,7 @@ export default function App() {
     return () => {
       cancelAnimationFrame(raf);
       tour.goto = null;
+      lenisRef.current = null;
       lenis.destroy();
     };
   }, []);
@@ -92,6 +99,27 @@ export default function App() {
     return () => cancelAnimationFrame(raf);
   }, []);
 
+  // walk freely, or follow the guided route; a short fade hides the cut
+  const switchMode = (walk: boolean) => {
+    if (walk === walking) return;
+    setVeil(true);
+    setTimeout(() => {
+      tour.mode = walk ? "walk" : "tour";
+      setWalking(walk);
+      document.documentElement.classList.toggle("walking", walk);
+      if (walk) lenisRef.current?.stop();
+      else lenisRef.current?.start();
+      setActive(-1);
+      setTimeout(() => setVeil(false), 120);
+    }, 320);
+  };
+  useEffect(() => {
+    if (!walking) return;
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && switchMode(false);
+    addEventListener("keydown", esc);
+    return () => removeEventListener("keydown", esc);
+  });
+
   const toggleSound = () => {
     if (sound) ambient.stop();
     else ambient.start();
@@ -131,6 +159,21 @@ export default function App() {
           <a href={SITE} className="classic">
             Classic site
           </a>
+          {!tour.pinned && (
+            <button className={`mode ${walking ? "on" : ""}`} onClick={() => switchMode(!walking)} aria-pressed={walking}>
+              <svg className="speaker" viewBox="0 0 24 24" aria-hidden>
+                {walking ? (
+                  <path d="M5 6h14M5 12h14M5 18h9" />
+                ) : (
+                  <>
+                    <circle cx="13" cy="4.5" r="1.8" />
+                    <path d="M12.5 8.5l-2.5 5 3 2.5v4.5M10 13.5l-3 6.5M12.8 9l3 3.5 2.7.5M11.5 9.5L8.5 11l-1 3" />
+                  </>
+                )}
+              </svg>
+              {walking ? "Guided tour" : "Walk freely"}
+            </button>
+          )}
           <button
             className={`sound ${sound ? "on" : ""}`}
             onClick={toggleSound}
@@ -178,6 +221,15 @@ export default function App() {
           </>
         )}
       </aside>
+
+      <WeatherCard />
+
+      {walking && (
+        <p className="walk-hint">
+          {touch ? "Drag on the left to walk, on the right to look around" : "W A S D or arrow keys to walk · drag to look · Shift to hurry · Esc for the guided tour"}
+        </p>
+      )}
+      <div className={`veil ${veil ? "on" : ""}`} aria-hidden />
 
       <div className="progress" aria-hidden>
         <div ref={bar} />

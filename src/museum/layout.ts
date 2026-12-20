@@ -25,6 +25,10 @@ export const TOWER = { x0: -15, x1: -1, z0: -14, z1: -6, h: 14.2 };
 export const BOX = { x0: 9, x1: 20, z0: -14, z1: -3, y0: L1 - SLAB, y1: 10.4 };
 export const STAIR = { x0: -14.2, x1: -4, z0: -13.6, z1: -11 };
 export const WALL_T = 0.4;
+/** The east wing: an oval pavilion under a flowing shell roof, joined to the
+ *  lobby by a glass link. */
+export const ANNEX = { x: 45, z: 2, rx: 19, rz: 15 };
+export const LINK = { x0: 9, z0: 8.6, z1: 12.4, h: 4.4 };
 
 export const SUN = new Vector3(-0.62, 0.075, -0.78).normalize();
 export const SKY_PROPS = {
@@ -85,7 +89,7 @@ function view(i: number, p: [number, number]): Key {
 
 function keys(): Key[] {
   return [
-    { p: [0, 0], pos: v(-46, 17, 118), look: v(-2, 5, 0) },
+    { p: [0, 0], pos: v(-46, 17, 118), look: v(25, 5, 14) },
     { p: [0.1, 0.1], pos: v(-22, 7.5, 74), look: v(-3, 5, 0) },
     { p: [0.19, 0.19], pos: v(-7, 2.4, 42), look: v(-4, 3, 14) },
     { p: [0.26, 0.26], pos: v(ENTRY_X, EYE, 21), look: v(ENTRY_X, 1.9, 10) },

@@ -1,14 +1,17 @@
 import { Suspense, useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
-import { Environment, PerformanceMonitor, Sky } from "@react-three/drei";
+import { PerformanceMonitor } from "@react-three/drei";
 import { Bloom, EffectComposer, N8AO, SMAA, ToneMapping, Vignette } from "@react-three/postprocessing";
 import { ToneMappingMode } from "postprocessing";
 import * as THREE from "three";
 import { Building } from "./Building";
+import { Annex } from "./Annex";
 import { Garden } from "./Garden";
 import { Landscape } from "./Landscape";
 import { Artworks } from "./Artworks";
-import { SKY_PROPS, SUN, WORK_COUNT, nearness, pose, smooth } from "./layout";
+import { ENTRY_X, HANGS, LOBBY, WORK_COUNT, nearness, pose, smooth } from "./layout";
+import { blocked, floorAt, world } from "./collide";
+import { Atmosphere } from "./Atmosphere";
 import { tour } from "./store";
 
 /** 2: full effects, 1: lighter, 0: plain. Steps down on slow machines. */
@@ -24,11 +27,8 @@ export function Scene({ onActive, quality, onQuality }: { onActive: (i: number) 
     gl.shadowMap.needsUpdate = true;
   }, [gl]);
   useEffect(() => {
-    if (import.meta.env.DEV) Object.assign(window, { __three: { scene, camera, THREE } });
+    if (import.meta.env.DEV) Object.assign(window, { __three: { scene, camera, THREE }, __world: world });
   }, [scene, camera]);
-  useEffect(() => {
-    scene.fog = new THREE.FogExp2("#a39a9c", 0.0027);
-  }, [scene]);
 
   return (
     <>
@@ -40,12 +40,11 @@ export function Scene({ onActive, quality, onQuality }: { onActive: (i: number) 
       />
       <ShadowWarmup />
       <Rig onActive={onActive} />
-      <Environment resolution={256} frames={1} far={5000} environmentIntensity={0.55}>
-        <Sky {...SKY_PROPS} />
-      </Environment>
-      <Lights />
+      <Walker onActive={onActive} />
+      <Atmosphere />
       <Landscape />
       <Building />
+      <Annex />
       <EnterTarget />
       <Garden />
       <Suspense fallback={null}>
@@ -56,42 +55,12 @@ export function Scene({ onActive, quality, onQuality }: { onActive: (i: number) 
   );
 }
 
-function Lights() {
-  const sun = useRef<THREE.DirectionalLight>(null);
-  const target = useMemo(() => new THREE.Object3D(), []);
-  useEffect(() => {
-    if (sun.current) sun.current.target = target;
-  }, [target]);
-  return (
-    <>
-      <primitive object={target} />
-      <directionalLight
-        ref={sun}
-        position={SUN.clone().multiplyScalar(200).toArray()}
-        color="#ffb27a"
-        intensity={2.6}
-        castShadow
-        shadow-mapSize={[2048, 2048]}
-        shadow-bias={-0.0003}
-        shadow-normalBias={0.04}
-        shadow-camera-left={-48}
-        shadow-camera-right={48}
-        shadow-camera-top={48}
-        shadow-camera-bottom={-48}
-        shadow-camera-near={10}
-        shadow-camera-far={420}
-      />
-      <hemisphereLight args={["#9fb0c8", "#3a3230", 0.35]} />
-    </>
-  );
-}
-
 /** Inside the lobby, looking into the garden court: where a click on the building leads. */
 const P_INSIDE = 0.37;
 
 /** An invisible box round the building: click it from outside to walk in. */
 function EnterTarget() {
-  const outside = () => tour.p < 0.3 && !tour.pinned;
+  const outside = () => tour.p < 0.3 && !tour.pinned && tour.mode === "tour";
   return (
     <mesh
       position={[2.5, 7, 2.75]}
@@ -105,6 +74,11 @@ function EnterTarget() {
     >
       <boxGeometry args={[36, 15, 34]} />
       <meshBasicMaterial visible={false} />
+      {/* the east wing too */}
+      <mesh position={[42.5, 0, -0.75]}>
+        <boxGeometry args={[42, 15, 34]} />
+        <meshBasicMaterial visible={false} />
+      </mesh>
     </mesh>
   );
 }
@@ -154,16 +128,38 @@ function Rig({ onActive }: { onActive: (i: number) => void }) {
     camera.updateProjectionMatrix();
   }, [aspect, camera]);
 
+  const vel = useRef(0);
+  const facing = useRef(new THREE.Vector3());
+  const probe = useMemo(() => [new THREE.Vector3(), new THREE.Vector3()], []);
+  const axis = useMemo(() => new THREE.Vector3(), []);
+
   useFrame((_, dt) => {
+    if (tour.mode === "walk") {
+      active.current = -2; // so the label is set afresh on return
+      return;
+    }
+    dt = Math.min(dt, 0.1);
     if (tour.pinned) tour.p = tour.target;
-    else tour.p += (tour.target - tour.p) * (1 - Math.exp(-dt * 4));
+    else {
+      // follow the scroll, but no faster than a walk: quick over the fields,
+      // an unhurried stroll once through the doors
+      pose(Math.max(0, tour.p - 0.001), probe[0], look);
+      pose(Math.min(1, tour.p + 0.001), probe[1], look);
+      const metresPerP = probe[0].distanceTo(probe[1]) / 0.002;
+      const vmax = 1.6 + 18 * (1 - smooth(0.12, 0.26, tour.p));
+      let want = ((tour.target - tour.p) * (1 - Math.exp(-dt * 4))) / dt;
+      if (metresPerP > 1e-3) want = THREE.MathUtils.clamp(want, -vmax / metresPerP, vmax / metresPerP);
+      vel.current += (want - vel.current) * (1 - Math.exp(-dt * 3.5));
+      tour.p = THREE.MathUtils.clamp(tour.p + vel.current * dt, 0, 1);
+    }
     const p = tour.p;
     pose(p, pos, look);
 
-    // turn the head toward the pointer, softly; a little less while a work is in front
+    // outside, the head turns toward the pointer; inside the guided walk the
+    // view stays steady and only follows the route
     let near = 0;
     for (let i = 0; i < WORK_COUNT; i++) near = Math.max(near, tour.near[i]);
-    const reach = tour.pinned ? 0 : 1 - near * 0.45;
+    const reach = tour.pinned ? 0 : (1 - near * 0.45) * (1 - smooth(0.22, 0.3, p));
     head.current.lerp(pointer, 1 - Math.exp(-dt * 2.6));
     dir.subVectors(look, pos).normalize();
     const yaw = Math.atan2(dir.x, dir.z) - head.current.x * YAW * reach;
@@ -174,9 +170,22 @@ function Rig({ onActive }: { onActive: (i: number) => void }) {
     );
     dir.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
 
+    // turn the head no faster than a person would
+    const f = facing.current;
+    if (tour.pinned || f.lengthSq() < 0.5) f.copy(dir);
+    else {
+      const angle = f.angleTo(dir);
+      if (angle > 1e-4) {
+        axis.crossVectors(f, dir);
+        if (axis.lengthSq() < 1e-10) axis.set(0, 1, 0);
+        const maxTurn = THREE.MathUtils.lerp(1.6, 0.75, smooth(0.22, 0.3, p));
+        f.applyAxisAngle(axis.normalize(), Math.min(angle * (1 - Math.exp(-dt * 6)), maxTurn * dt)).normalize();
+      }
+    }
+
     camera.position.copy(pos);
     camera.up.copy(UP);
-    camera.lookAt(look.copy(pos).add(dir));
+    camera.lookAt(look.copy(pos).add(f));
 
     // outside, everything is far away: a deeper near plane keeps distant
     // surfaces from fighting over depth (the shimmer on the facade)
@@ -219,4 +228,167 @@ function Effects({ quality }: { quality: Quality }) {
       <Vignette offset={0.25} darkness={0.62} />
     </EffectComposer>
   );
+}
+
+/**
+ * Walk mode: the visitor roams freely. Keys or a touch on the left half walk;
+ * dragging looks round. Walls, glass and sculptures stop you; stairs carry
+ * you up. The nearest work you face shows its label.
+ */
+function Walker({ onActive }: { onActive: (i: number) => void }) {
+  const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
+  const gl = useThree((s) => s.gl);
+  const me = useRef({ x: 0, z: 0, feet: 0, yaw: 0, pitch: 0, vx: 0, vz: 0, vy: 0, on: false });
+  const keys = useRef(new Set<string>());
+  const stick = useRef({ x: 0, y: 0 });
+  const active = useRef(-2);
+  const dir = useMemo(() => new THREE.Vector3(), []);
+  const eye = useMemo(() => new THREE.Vector3(), []);
+
+  useEffect(() => {
+    const MOVE = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "ShiftLeft", "ShiftRight", "Space"]);
+    const down = (e: KeyboardEvent) => {
+      if (tour.mode !== "walk" || !MOVE.has(e.code)) return;
+      if (e.target instanceof HTMLElement && e.target.closest("button, a, input")) return;
+      keys.current.add(e.code);
+      e.preventDefault();
+    };
+    const up = (e: KeyboardEvent) => keys.current.delete(e.code);
+    const blur = () => keys.current.clear();
+
+    // pointers: a mouse drag or a right-half touch looks; a left-half touch walks
+    const drags = new Map<number, { kind: "look" | "move"; x: number; y: number; sx: number; sy: number }>();
+    const el = gl.domElement;
+    const pdown = (e: PointerEvent) => {
+      if (tour.mode !== "walk") return;
+      const kind = e.pointerType === "touch" && e.clientX < innerWidth / 2 ? "move" : "look";
+      drags.set(e.pointerId, { kind, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY });
+      el.setPointerCapture?.(e.pointerId);
+    };
+    const pmove = (e: PointerEvent) => {
+      const d = drags.get(e.pointerId);
+      if (!d || tour.mode !== "walk") return;
+      if (d.kind === "look") {
+        const k = e.pointerType === "touch" ? 0.006 : 0.0034;
+        me.current.yaw -= (e.clientX - d.x) * k;
+        me.current.pitch = THREE.MathUtils.clamp(me.current.pitch - (e.clientY - d.y) * k, -1.1, 1.1);
+      } else {
+        stick.current.x = THREE.MathUtils.clamp((e.clientX - d.sx) / 60, -1, 1);
+        stick.current.y = THREE.MathUtils.clamp((e.clientY - d.sy) / 60, -1, 1);
+      }
+      d.x = e.clientX;
+      d.y = e.clientY;
+    };
+    const pup = (e: PointerEvent) => {
+      const d = drags.get(e.pointerId);
+      if (d?.kind === "move") stick.current = { x: 0, y: 0 };
+      drags.delete(e.pointerId);
+    };
+    addEventListener("keydown", down);
+    addEventListener("keyup", up);
+    addEventListener("blur", blur);
+    el.addEventListener("pointerdown", pdown);
+    addEventListener("pointermove", pmove);
+    addEventListener("pointerup", pup);
+    addEventListener("pointercancel", pup);
+    return () => {
+      removeEventListener("keydown", down);
+      removeEventListener("keyup", up);
+      removeEventListener("blur", blur);
+      el.removeEventListener("pointerdown", pdown);
+      removeEventListener("pointermove", pmove);
+      removeEventListener("pointerup", pup);
+      removeEventListener("pointercancel", pup);
+    };
+  }, [gl]);
+
+  useFrame((_, dt) => {
+    const m = me.current;
+    if (tour.mode !== "walk") {
+      m.on = false;
+      return;
+    }
+    dt = Math.min(dt, 0.05);
+    if (!m.on) {
+      // start where the guided walk left off; from outside, at the doors
+      m.on = true;
+      m.vx = m.vz = m.vy = 0;
+      camera.getWorldDirection(dir);
+      if (tour.p < 0.3) {
+        m.x = ENTRY_X;
+        m.z = 23;
+        m.yaw = Math.PI;
+        m.pitch = 0.05;
+      } else {
+        m.x = camera.position.x;
+        m.z = camera.position.z;
+        m.yaw = Math.atan2(dir.x, dir.z);
+        m.pitch = THREE.MathUtils.clamp(Math.asin(dir.y), -0.4, 0.4);
+      }
+      m.feet = floorAt(m.x, m.z, camera.position.y - 1.2);
+      camera.near = 0.1;
+      camera.updateProjectionMatrix();
+    }
+
+    const k = keys.current;
+    const fwd = (k.has("KeyW") || k.has("ArrowUp") ? 1 : 0) - (k.has("KeyS") || k.has("ArrowDown") ? 1 : 0) - stick.current.y;
+    const side = (k.has("KeyD") || k.has("ArrowRight") ? 1 : 0) - (k.has("KeyA") || k.has("ArrowLeft") ? 1 : 0) + stick.current.x;
+    const speed = k.has("ShiftLeft") || k.has("ShiftRight") ? 3.6 : 1.7;
+    const fx = Math.sin(m.yaw), fz = Math.cos(m.yaw);
+    let wx = fx * fwd - fz * side, wz = fz * fwd + fx * side;
+    const len = Math.hypot(wx, wz);
+    if (len > 1) {
+      wx /= len;
+      wz /= len;
+    }
+    const ease = 1 - Math.exp(-dt * 7);
+    m.vx += (wx * speed - m.vx) * ease;
+    m.vz += (wz * speed - m.vz) * ease;
+    // move along each axis on its own, so walls slide rather than stick
+    const nx = m.x + m.vx * dt;
+    if (!blocked(nx, m.z, m.feet)) m.x = nx;
+    else m.vx = 0;
+    const nz = m.z + m.vz * dt;
+    if (!blocked(m.x, nz, m.feet)) m.z = nz;
+    else m.vz = 0;
+
+    const floor = floorAt(m.x, m.z, m.feet);
+    if (floor >= m.feet) {
+      m.feet += (floor - m.feet) * Math.min(1, dt * 14);
+      m.vy = 0;
+    } else {
+      m.vy -= 9.8 * dt;
+      m.feet = Math.max(floor, m.feet + m.vy * dt);
+    }
+
+    eye.set(m.x, m.feet + 1.65, m.z);
+    dir.set(Math.sin(m.yaw) * Math.cos(m.pitch), Math.sin(m.pitch), Math.cos(m.yaw) * Math.cos(m.pitch));
+    camera.position.copy(eye);
+    camera.up.set(0, 1, 0);
+    camera.lookAt(eye.clone().add(dir));
+
+    // the entrance doors open as you come near
+    const nearDoor = Math.hypot(m.x - ENTRY_X, m.z - LOBBY.z1) < 4.5 ? 1 : 0;
+    tour.door += (nearDoor - tour.door) * Math.min(1, dt * 2.5);
+
+    // the work you're facing, close by and on your floor
+    let best = -1, score = 0;
+    for (let i = 0; i < WORK_COUNT; i++) {
+      const w = HANGS[i].pos;
+      const dx = w.x - eye.x, dz = w.z - eye.z, dy = w.y - eye.y;
+      const d = Math.hypot(dx, dz);
+      const facing = (dx * dir.x + dz * dir.z) / (d * Math.hypot(dir.x, dir.z) || 1);
+      const s = facing - d / 14;
+      if (d < 7.5 && facing > 0.78 && Math.abs(dy) < 2.4 && s > score) {
+        score = s;
+        best = i;
+      }
+    }
+    for (let i = 0; i < WORK_COUNT; i++) tour.near[i] += ((i === best ? 1 : 0) - tour.near[i]) * Math.min(1, dt * 4);
+    if (best !== active.current) {
+      active.current = best;
+      onActive(best);
+    }
+  });
+  return null;
 }
