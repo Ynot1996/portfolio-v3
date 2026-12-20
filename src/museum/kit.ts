@@ -23,6 +23,24 @@ export class Kit<K extends string> {
     this.parts.set(mat, list);
   }
 
+  /**
+   * A prism running along x from x0 to x1, with the given (z, y) cross-section:
+   * sloped roofs and wedge-shaped rooms.
+   */
+  prism(mat: K, x0: number, x1: number, profile: [z: number, y: number][], tile = 3.6) {
+    const shape = new THREE.Shape(profile.map(([z, y]) => new THREE.Vector2(-z, y)));
+    const g = new THREE.ExtrudeGeometry(shape, { depth: x1 - x0, bevelEnabled: false });
+    g.rotateY(Math.PI / 2);
+    g.translate(x0, 0, 0);
+    g.setIndex([...Array(g.getAttribute("position").count).keys()]);
+    g.deleteAttribute("uv");
+    g.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array(g.getAttribute("position").count * 2), 2));
+    boxUV(g, tile);
+    const list = this.parts.get(mat) ?? [];
+    list.push(g);
+    this.parts.set(mat, list);
+  }
+
   /** A wall in the plane x = const (it runs along z), with rectangular holes. */
   wallX(mat: K, x: number, t: number, z0: number, z1: number, y0: number, y1: number, holes: Hole[] = []) {
     this.split(z0, z1, y0, y1, holes, (a, b, ya, yb) => this.box(mat, x - t / 2, ya, a, x + t / 2, yb, b));

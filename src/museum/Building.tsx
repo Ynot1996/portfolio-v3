@@ -6,7 +6,7 @@ import { Kit } from "./kit";
 import { concrete, oak, plaster, stoneFloor, timber } from "./textures";
 import { tour } from "./store";
 
-type M = "concrete" | "concreteIn" | "plaster" | "timber" | "charred" | "slats" | "oak" | "stone" | "bronze" | "lit";
+type M = "concrete" | "concreteIn" | "plaster" | "timber" | "charred" | "slats" | "oak" | "stone" | "bronze" | "lit" | "lantern";
 const WARM = new THREE.Color("#ffbf80");
 const h = T / 2;
 
@@ -28,6 +28,8 @@ function materials(): Record<M, THREE.Material> {
     stone: std({ map: stoneFloor(), roughness: 0.32, envMapIntensity: 1 }),
     bronze: std({ color: "#2e251e", metalness: 0.85, roughness: 0.36, envMapIntensity: 1 }),
     lit: new THREE.MeshBasicMaterial({ color: WARM.clone().multiplyScalar(1.5), toneMapped: false }),
+    // the lantern's inner skin: pale, lit from within
+    lantern: std({ map: plaster(), color: "#efe2cf", emissive: "#ffb46e", emissiveIntensity: 0.42, roughness: 0.95, envMapIntensity: 0.3 }),
   };
 }
 
@@ -100,11 +102,23 @@ function build() {
   k.wallZ("timber", -10.77, 0.06, C.x0, N.x1 - T, 0, 4.6);
   k.box("stone", C.x0, -0.1, -10.6, N.x1 - T, 0.012, C.z0);
 
-  // ---- the tower: a closed, charred-timber mass that rises above it all --
-  k.box("charred", TOWER.x0, 10.2, TOWER.z0, TOWER.x1, TOWER.h, TOWER.z1);
-  k.box("lit", -13, 11.4, TOWER.z1 - 0.02, -3, 12.8, TOWER.z1 + 0.02);
-  k.box("bronze", -13.05, 11.35, TOWER.z1 + 0.02, -2.95, 11.42, TOWER.z1 + 0.08);
-  k.box("lit", -12, 11.2, TOWER.z0 - 0.02, -4, 12.6, TOWER.z0 + 0.02);
+  // ---- the lantern: a light timber-finned room on the roof, its roof ----
+  // sloping up toward the woods behind, glowing softly through the fins
+  k.box("concrete", TOWER.x0, 10.2, TOWER.z0, TOWER.x1, 10.6, TOWER.z1);
+  const LN = { x0: -13.4, x1: -4.2, zs: -7.6, zn: -13.2, y0: 10.6, ys: 11.9, yn: 13.5 };
+  const roofY = (z: number) => LN.ys + ((LN.zs - z) / (LN.zs - LN.zn)) * (LN.yn - LN.ys);
+  k.prism("lantern", LN.x0, LN.x1, [[LN.zs, LN.y0], [LN.zn, LN.y0], [LN.zn, LN.yn], [LN.zs, LN.ys]]);
+  const over = { s: 0.8, n: 0.4, x: 0.45, t: 0.2 };
+  const zS = LN.zs + over.s, zN = LN.zn - over.n;
+  k.prism("concrete", LN.x0 - over.x, LN.x1 + over.x, [[zS, roofY(zS)], [zN, roofY(zN)], [zN, roofY(zN) + over.t], [zS, roofY(zS) + over.t]]);
+  const fin = 0.035, out = 0.16;
+  for (let x = LN.x0 + 0.17; x < LN.x1; x += 0.34) {
+    k.box("timber", x - fin, LN.y0, LN.zs + out - 0.12, x + fin, roofY(LN.zs + out), LN.zs + out + 0.12, 1.2);
+    k.box("timber", x - fin, LN.y0, LN.zn - out - 0.12, x + fin, roofY(LN.zn - out), LN.zn - out + 0.12, 1.2);
+  }
+  for (let z = LN.zn + 0.17; z < LN.zs; z += 0.34) {
+    for (const x of [LN.x0 - out, LN.x1 + out]) k.box("timber", x - 0.12, LN.y0, z - fin, x + 0.12, roofY(z + fin), z + fin, 1.2);
+  }
 
   // ---- the grand stair, rising east along the north wall -----------------
   const steps = 28;
@@ -232,10 +246,13 @@ function Sign() {
     g.letterSpacing = "18px";
     g.fillText("SELECTED WORKS", 22, 188);
     const t = new THREE.CanvasTexture(c);
-    return new THREE.MeshStandardMaterial({ color: "#8a6a45", metalness: 0.85, roughness: 0.35, alphaMap: t, alphaTest: 0.4 });
+    return new THREE.MeshStandardMaterial({
+      color: "#8a6a45", metalness: 0.85, roughness: 0.35, alphaMap: t, alphaTest: 0.4,
+      polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
+    });
   }, []);
   return (
-    <mesh position={[-12.6, 3.0, LOBBY.z1 + 0.02]} material={mat}>
+    <mesh position={[-12.6, 3.0, LOBBY.z1 + 0.03]} material={mat}>
       <planeGeometry args={[3.6, 0.9]} />
     </mesh>
   );

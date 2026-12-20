@@ -1,15 +1,25 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas } from "@react-three/fiber";
 import Lenis from "lenis";
-import { Scene } from "./museum/Scene";
+import { Scene, type Quality } from "./museum/Scene";
 import { Ambient } from "./museum/ambient";
 import { tour } from "./museum/store";
 import { smooth } from "./museum/layout";
 import { SITE, workUrl, works } from "./museum/works";
 import "./museum.css";
 
+const GLIDE_MIN_S = 3;
+
 export default function App() {
   const [sound, setSound] = useState(false);
+  // ?q=0|1|2 starts at a given quality (for testing); it still steps down if slow
+  const [quality, setQuality] = useState<Quality>(() => {
+    const q = Number(new URLSearchParams(location.search).get("q") ?? 2);
+    return (q === 0 || q === 1 ? q : 2) as Quality;
+  });
+  useEffect(() => {
+    document.documentElement.dataset.quality = String(quality);
+  }, [quality]);
   const wantSound = useRef(true); // music starts with the first click, tap or key; the button turns it off
   const [active, setActive] = useState(-1);
   const [shown, setShown] = useState(-1); // last work shown, kept while the card fades out
@@ -25,6 +35,13 @@ export default function App() {
     lenis.on("scroll", () => {
       tour.target = lenis.limit > 0 ? lenis.scroll / lenis.limit : 0;
     });
+    tour.goto = (p) => {
+      const from = lenis.scroll / Math.max(1, lenis.limit);
+      lenis.scrollTo(p * lenis.limit, {
+        duration: GLIDE_MIN_S + Math.abs(p - from) * 6,
+        easing: (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2),
+      });
+    };
     let raf = 0;
     const tick = (t: number) => {
       lenis.raf(t);
@@ -33,6 +50,7 @@ export default function App() {
     raf = requestAnimationFrame(tick);
     return () => {
       cancelAnimationFrame(raf);
+      tour.goto = null;
       lenis.destroy();
     };
   }, []);
@@ -88,11 +106,13 @@ export default function App() {
       <div className="stage">
         <Canvas
           shadows="soft"
-          dpr={tour.lite ? [1, 1.25] : [1, 1.5]}
+          dpr={tour.lite || quality === 0 ? 1 : [1, 1.25]}
           gl={{ antialias: false, powerPreference: "high-performance", stencil: false }}
           camera={{ fov: 42, near: 0.1, far: 4000, position: [-64, 24, 158] }}
         >
           <Scene
+            quality={quality}
+            onQuality={setQuality}
             onActive={(i) => {
               setActive(i);
               if (i >= 0) setShown(i);
@@ -134,7 +154,7 @@ export default function App() {
         <div ref={title} className="title">
           <p className="eyebrow">Selected works · 2025 – 2026</p>
           <h1>Tony Kang</h1>
-          <p className="hint">Scroll to approach</p>
+          <p className="hint">Scroll, or click the building, to go in</p>
         </div>
       </div>
 

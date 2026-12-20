@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { ENTRY_X, LOBBY, SKY_PROPS } from "./layout";
 import { MEADOW, grass, tree } from "./plants";
 import { pavers, rng, turf } from "./textures";
+import { forest, groundHeight } from "./forest";
 
 const PATH_END = 170;
 const PATH_W = 3.6;
@@ -17,16 +18,18 @@ export function Landscape() {
     // meadow ground
     const t = turf();
     t.repeat.set(700, 700);
-    const gg = new THREE.PlaneGeometry(4200, 4200, 180, 180);
+    const gg = new THREE.PlaneGeometry(4200, 4200, 320, 320);
     const gp = gg.getAttribute("position") as THREE.BufferAttribute;
     const tint: number[] = [];
     for (let i = 0; i < gp.count; i++) {
       const x = gp.getX(i), y = gp.getY(i);
+      gp.setZ(i, groundHeight(x, -y)); // plane is laid flat: its y is -z
       const n = 0.5 * Math.sin(x * 0.043 + Math.sin(y * 0.021) * 2) + 0.35 * Math.sin(y * 0.067 + 1.7) * Math.sin(x * 0.029) + 0.2 * Math.sin((x + y) * 0.11);
       const k = 0.82 + n * 0.16;
       tint.push(k * (1 + n * 0.05), k, k * (1 - n * 0.06));
     }
     gg.setAttribute("color", new THREE.Float32BufferAttribute(tint, 3));
+    gg.computeVertexNormals();
     const ground = new THREE.Mesh(gg, new THREE.MeshStandardMaterial({ map: t, vertexColors: true, roughness: 1, envMapIntensity: 0.4 }));
     ground.rotation.x = -Math.PI / 2;
     ground.position.y = -0.03;
@@ -87,26 +90,8 @@ export function Landscape() {
     for (const [x, z, s] of [[21, 12, 0.9], [27, -2, 1.2], [-23, -4, 1.2], [-26, 10, 1.0], [-19, -20, 1.3], [4, -24, 1.2], [16, -22, 1.0]])
       plant(x, z, s);
 
-    // distant woods: dark crowns on the far fields
-    const blob = new THREE.IcosahedronGeometry(1, 3);
-    const woods = new THREE.InstancedMesh(blob, new THREE.MeshStandardMaterial({ color: "#283020", roughness: 1 }), 420);
-    for (let i = 0; i < 420; i++) {
-      const a = r() * Math.PI * 2;
-      const d = 280 + r() * 380;
-      const x = Math.cos(a) * d, z = Math.sin(a) * d - 40;
-      if (Math.abs(x - ENTRY_X) < 30 && z > 0) {
-        i--;
-        continue;
-      }
-      const s = 3.5 + r() * 5;
-      const tall = s * (1.3 + r() * 0.6);
-      o.position.set(x, tall * 0.85, z);
-      o.scale.set(s * (0.7 + r() * 0.3), tall, s * (0.7 + r() * 0.3));
-      o.rotation.set(0, r() * 6, 0);
-      o.updateMatrix();
-      woods.setMatrixAt(i, o.matrix);
-    }
-    g.add(woods);
+    // the woods: a clearing at the foot of low wooded hills
+    g.add(forest().group);
 
     // grass near the path and around the building
     const blades = grass(

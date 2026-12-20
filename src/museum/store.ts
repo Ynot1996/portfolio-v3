@@ -14,4 +14,6 @@ export const tour = {
   near: new Float32Array(works.length),
   lite: params.has("lite") || matchMedia("(pointer: coarse)").matches,
   portrait: false,
+  /** Glide the tour to p, as if the visitor had scrolled there (set by the page). */
+  goto: null as null | ((p: number) => void),
 };

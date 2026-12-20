@@ -107,11 +107,27 @@ function keys(): Key[] {
   ];
 }
 
-let cached: { portrait: boolean; keys: Key[]; curve: CatmullRomCurve3 } | null = null;
+// The camera eases to a stop only at keys it holds on (works, views); it flows
+// through the others at a steady pace, so a long scroll feels like one walk.
+let cached: { portrait: boolean; keys: Key[]; curve: CatmullRomCurve3; lookCurve: CatmullRomCurve3; rate: number[] } | null = null;
 function route() {
   if (!cached || cached.portrait !== tour.portrait) {
     const k = keys();
-    cached = { portrait: tour.portrait, keys: k, curve: new CatmullRomCurve3(k.map((x) => x.pos), false, "centripetal") };
+    const n = k.length;
+    const dur = k.slice(0, -1).map((a, i) => Math.max(1e-4, k[i + 1].p[0] - a.p[1]));
+    // speed through each key, in curve segments per unit of p
+    const rate = k.map((key, i) => {
+      if (i === 0 || i === n - 1 || key.p[1] > key.p[0]) return 0;
+      return 2 / (dur[i - 1] + dur[i]);
+    });
+    const lookPts = k.map((x) => x.pos.clone().add(x.look.clone().sub(x.pos).normalize().multiplyScalar(6)));
+    cached = {
+      portrait: tour.portrait,
+      keys: k,
+      curve: new CatmullRomCurve3(k.map((x) => x.pos), false, "centripetal"),
+      lookCurve: new CatmullRomCurve3(lookPts, false, "centripetal"),
+      rate,
+    };
   }
   return cached;
 }
@@ -119,28 +135,30 @@ function route() {
 const ease = (t: number) => t * t * (3 - 2 * t);
 const clamp01 = (t: number) => Math.min(1, Math.max(0, t));
 export const smooth = (a: number, b: number, x: number) => ease(clamp01((x - a) / (b - a)));
-
-const dirA = new Vector3();
-const dirB = new Vector3();
+/** Cubic Hermite from 0 to 1 with start and end slopes m0, m1. */
+const hermite = (t: number, m0: number, m1: number) => {
+  const t2 = t * t, t3 = t2 * t;
+  return (t3 - 2 * t2 + t) * m0 + (-2 * t3 + 3 * t2) + (t3 - t2) * m1;
+};
 
 /** Camera position and look target at tour progress p (0..1). */
 export function pose(p: number, pos: Vector3, look: Vector3) {
-  const { keys: k, curve } = route();
+  const { keys: k, curve, lookCurve, rate } = route();
   const n = k.length;
   let i = 0;
   while (i < n - 1 && p >= k[i + 1].p[0]) i++;
   const a = k[i];
   if (p <= a.p[1] || i === n - 1) {
     pos.copy(a.pos);
-    look.copy(a.look);
+    look.copy(lookCurve.points[i]);
     return;
   }
-  const b = k[i + 1];
-  const u = ease(clamp01((p - a.p[1]) / (b.p[0] - a.p[1])));
-  curve.getPoint((i + u) / (n - 1), pos);
-  dirA.subVectors(a.look, a.pos).normalize();
-  dirB.subVectors(b.look, b.pos).normalize();
-  look.copy(pos).add(dirA.lerp(dirB, u).normalize());
+  const d = k[i + 1].p[0] - a.p[1];
+  const t = clamp01((p - a.p[1]) / d);
+  const u = clamp01(hermite(t, rate[i] * d, rate[i + 1] * d));
+  const at = (i + u) / (n - 1);
+  curve.getPoint(at, pos);
+  lookCurve.getPoint(at, look);
 }
 
 /** How strongly the visitor is attending to work i (0..1). */
