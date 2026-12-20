@@ -118,7 +118,7 @@ export function Garden() {
     const ginkgo = tree(GINKGO, 2026);
     ginkgo.position.set(5.6, 0, 2.2);
     const young = tree(MAPLE, 77);
-    young.position.set(-6.0, 0, -4.0);
+    young.position.set(-3.4, 0, -3.9);
     young.scale.setScalar(0.62);
     g.add(maple, ginkgo, young);
     avoid.push([-2.8, 0, -1.6, 1.2], [5.1, 1.7, 6.1, 2.7]);

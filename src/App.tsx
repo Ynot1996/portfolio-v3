@@ -88,7 +88,7 @@ export default function App() {
         </Canvas>
       </div>
 
-      <div className="scroll-space" style={{ height: entered && !tour.pinned ? "2200vh" : "100vh" }} />
+      <div className="scroll-space" style={{ height: entered && !tour.pinned ? "2600vh" : "100vh" }} />
 
       <header className={`top ${entered ? "in" : ""}`}>
         <a className="mark" href={SITE}>
@@ -155,7 +155,7 @@ export default function App() {
           <div className="gate-inner">
             <p className="eyebrow">Tony Kang · Selected works</p>
             <h1>A building to walk through</h1>
-            <p className="sub">Five projects, hung in a quiet gallery by the water.</p>
+            <p className="sub">Seven projects, hung around a quiet garden court.</p>
             <div className="choices">
               <button onClick={() => enter(true)}>Enter with sound</button>
               <button className="ghost" onClick={() => enter(false)}>

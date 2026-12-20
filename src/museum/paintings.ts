@@ -1,4 +1,4 @@
-// Five paintings, one per project, drawn in code. Each takes its subject
+// Seven paintings, one per project, drawn in code. Each takes its subject
 // from the project it stands for.
 import * as THREE from "three";
 import { rng } from "./textures";
@@ -134,7 +134,7 @@ function rootCause() {
   return finish(c);
 }
 
-/** 02 · Signal: a field of noise; inside the lens it falls into order. */
+/** 04 · Signal: a field of noise; inside the lens it falls into order. */
 function signal() {
   const W = 1200, H = 750;
   const [c, g] = surface(W, H);
@@ -183,7 +183,7 @@ function signal() {
   return finish(c);
 }
 
-/** 03 · Page within a Page: nested squares, after Albers. */
+/** 05 · Page within a Page: nested squares, after Albers. */
 function pageWithinPage() {
   const S = 900;
   const [c, g] = surface(S, S);
@@ -216,7 +216,7 @@ function pageWithinPage() {
   return finish(c);
 }
 
-/** 04 · Still Life with Savings: vessels in the manner of Morandi, and three coins. */
+/** 06 · Still Life with Savings: vessels in the manner of Morandi, and three coins. */
 function stillLife() {
   const W = 1100, H = 770;
   const [c, g] = surface(W, H);
@@ -286,7 +286,7 @@ function stillLife() {
   return finish(c);
 }
 
-/** 05 · Five Cards: five hands, one study, rising in a cascade. */
+/** 07 · Five Cards: five hands, one study, rising in a cascade. */
 function fiveCards() {
   const W = 800, H = 1000;
   const [c, g] = surface(W, H);
@@ -342,6 +342,231 @@ function fiveCards() {
   return finish(c);
 }
 
+/** 02 · Two Hundred Days: a hand-ruled calendar of an application season.
+ *  Each square is a day. Coloured days are applications, one colour per market
+ *  (UK, Singapore, Japan, Taiwan); ringed days are interviews, joined in order
+ *  by one vermilion thread. */
+function twoHundredDays() {
+  const W = 1400, H = 840;
+  const [c, g] = surface(W, H);
+  const r = rng(212);
+  paper(g, W, H, r, "#ede5d3");
+  const cols = 20, rows = 10;
+  const mx = 92, my = 96;
+  const cell = Math.min((W - mx * 2) / cols, (H - my * 2) / rows);
+  const ox = (W - cell * cols) / 2, oy = (H - cell * rows) / 2 + 8;
+  const markets = ["#2f4566", "#b4573f", "#6d805c", "#c8a14c"];
+  const rings: [number, number][] = [];
+  for (let d = 0; d < cols * rows; d++) {
+    const cx = ox + (d % cols) * cell, cy = oy + Math.floor(d / cols) * cell;
+    const pad = cell * 0.14;
+    const x = cx + pad + (r() - 0.5) * 2, y = cy + pad + (r() - 0.5) * 2, s = cell - pad * 2;
+    // applications thin out a little as the season goes on, never to nothing
+    const applied = r() < 0.46 - (d / 200) * 0.16;
+    if (applied) {
+      const col = markets[Math.floor(Math.pow(r(), 1.3) * 4)];
+      // gouache: a few overlapping, slightly shifted layers
+      for (let k = 0; k < 4; k++) {
+        g.globalAlpha = 0.28 + r() * 0.2;
+        g.fillStyle = col;
+        g.fillRect(x + (r() - 0.5) * 3, y + (r() - 0.5) * 3, s + (r() - 0.5) * 3, s + (r() - 0.5) * 3);
+      }
+      g.globalAlpha = 1;
+      for (let k = 0; k < 14; k++) {
+        g.fillStyle = `rgba(${r() < 0.5 ? "255,250,240" : "30,24,18"},${0.05 + r() * 0.05})`;
+        g.fillRect(x + r() * s * 0.8, y + r() * s, 4 + r() * s * 0.4, 1.5 + r() * 2);
+      }
+      if (r() < 0.16) rings.push([x + s / 2, y + s / 2]);
+    }
+    // a hand-ruled graphite square for every day
+    g.strokeStyle = `rgba(60,52,44,${0.28 + r() * 0.18})`;
+    g.lineWidth = 1.1;
+    g.strokeRect(x + (r() - 0.5) * 1.5, y + (r() - 0.5) * 1.5, s, s);
+  }
+  // the thread through every interview, in order
+  g.strokeStyle = "rgba(196,58,38,0.85)";
+  g.lineWidth = 2.2;
+  g.lineJoin = "round";
+  g.beginPath();
+  rings.forEach(([x, y], i) => (i === 0 ? g.moveTo(x, y) : g.lineTo(x + (r() - 0.5) * 3, y + (r() - 0.5) * 3)));
+  g.stroke();
+  for (const [x, y] of rings) {
+    g.strokeStyle = "rgba(40,34,30,0.8)";
+    g.lineWidth = 2;
+    g.beginPath();
+    g.ellipse(x, y, cell * 0.5, cell * 0.47, r() * 0.4, 0.2, Math.PI * 2 + 0.05);
+    g.stroke();
+  }
+  // a pencilled count in the margin
+  g.fillStyle = "rgba(60,52,44,0.55)";
+  g.font = "italic 22px Georgia, serif";
+  g.fillText("200", W - mx - 34, H - 36);
+  return finish(c);
+}
+
+/** 03 · Nocturne with Lit Windows: a winter street at night, people out walking,
+ *  and the chapel door open at the end of it. */
+function nocturne() {
+  const W = 1400, H = 900;
+  const [c, g] = surface(W, H);
+  const r = rng(313);
+  const street = H * 0.8;
+  const sky = g.createLinearGradient(0, 0, 0, street);
+  sky.addColorStop(0, "#0f1526");
+  sky.addColorStop(0.7, "#232a46");
+  sky.addColorStop(1, "#3a3550");
+  g.fillStyle = sky;
+  g.fillRect(0, 0, W, street);
+  const ground = g.createLinearGradient(0, street, 0, H);
+  ground.addColorStop(0, "#2b2731");
+  ground.addColorStop(1, "#17151b");
+  g.fillStyle = ground;
+  g.fillRect(0, street, W, H - street);
+
+  const glow = (x: number, y: number, rad: number, a: number) => {
+    const gr = g.createRadialGradient(x, y, 0, x, y, rad);
+    gr.addColorStop(0, `rgba(255,196,110,${a})`);
+    gr.addColorStop(1, "rgba(255,196,110,0)");
+    g.fillStyle = gr;
+    g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+  };
+  const window_ = (x: number, y: number, w: number, h: number, lit: boolean) => {
+    g.fillStyle = lit ? "#f0c070" : "#1c1d28";
+    g.fillRect(x, y, w, h);
+    if (lit) {
+      g.fillStyle = "rgba(150,80,30,0.35)";
+      g.fillRect(x + w / 2 - 1.5, y, 3, h);
+      g.fillRect(x, y + h / 2 - 1.5, w, 3);
+      glow(x + w / 2, y + h / 2, w * 1.6, 0.22);
+    }
+  };
+
+  // the chapel, centred, with its door open
+  const chX = W * 0.5, chW = 230, chH = 400;
+  const house = (x: number, w: number, h: number, col: string, gable: boolean, cafe: boolean) => {
+    g.fillStyle = col;
+    g.fillRect(x, street - h, w, h);
+    if (gable) {
+      g.beginPath();
+      g.moveTo(x - 6, street - h);
+      g.lineTo(x + w / 2, street - h - w * 0.42);
+      g.lineTo(x + w + 6, street - h);
+      g.closePath();
+      g.fill();
+    } else {
+      g.fillStyle = "rgba(0,0,0,0.25)";
+      g.fillRect(x - 4, street - h - 8, w + 8, 10);
+    }
+    const ww = 22, wh = 32;
+    for (let row = 0; row < Math.floor((h - 120) / 70); row++) {
+      for (let k = 0; k < Math.max(1, Math.floor(w / 62)); k++) {
+        const wx = x + 18 + k * ((w - 36 - ww) / Math.max(1, Math.floor(w / 62) - 1 || 1));
+        window_(wx, street - h + 30 + row * 70, ww, wh, r() < 0.55);
+      }
+    }
+    if (cafe) {
+      // a lit shopfront and a striped awning
+      window_(x + 12, street - 78, w - 24, 62, true);
+      glow(x + w / 2, street - 40, w * 0.9, 0.25);
+      for (let s = 0; s < 8; s++) {
+        g.fillStyle = s % 2 ? "#e9dcc8" : "#8c3b3b";
+        g.fillRect(x + 6 + s * ((w - 12) / 8), street - 100, (w - 12) / 8 + 0.5, 16);
+      }
+    }
+  };
+  const tones = ["#3a3342", "#433a3d", "#2f3946", "#3d4038", "#4a3c36", "#353048"];
+  let x = 10;
+  while (x < chX - chW / 2 - 70) {
+    const w = 120 + r() * 90;
+    house(x, Math.min(w, chX - chW / 2 - 20 - x), 220 + r() * 150, tones[Math.floor(r() * tones.length)], r() < 0.6, r() < 0.5);
+    x += w + 6;
+  }
+  x = W - 10;
+  while (x > chX + chW / 2 + 70) {
+    const w = 120 + r() * 90;
+    const left = Math.max(x - w, chX + chW / 2 + 20);
+    house(left, x - left, 220 + r() * 150, tones[Math.floor(r() * tones.length)], r() < 0.6, r() < 0.5);
+    x = left - 6;
+  }
+  // chapel: stone front, steep gable, a small bell-cote and a round window
+  g.fillStyle = "#5a4e48";
+  g.fillRect(chX - chW / 2, street - chH, chW, chH);
+  g.beginPath();
+  g.moveTo(chX - chW / 2 - 8, street - chH);
+  g.lineTo(chX, street - chH - 150);
+  g.lineTo(chX + chW / 2 + 8, street - chH);
+  g.closePath();
+  g.fill();
+  g.fillRect(chX - 18, street - chH - 200, 36, 60);
+  g.beginPath();
+  g.moveTo(chX - 24, street - chH - 200);
+  g.lineTo(chX, street - chH - 236);
+  g.lineTo(chX + 24, street - chH - 200);
+  g.fill();
+  g.fillStyle = "#f3c77a";
+  g.beginPath();
+  g.arc(chX, street - chH + 40, 26, 0, Math.PI * 2);
+  g.fill();
+  glow(chX, street - chH + 40, 70, 0.3);
+  // the open door, and the candles inside it
+  g.fillStyle = "#ffd690";
+  g.beginPath();
+  g.moveTo(chX - 42, street);
+  g.lineTo(chX - 42, street - 120);
+  g.arc(chX, street - 120, 42, Math.PI, 0);
+  g.lineTo(chX + 42, street);
+  g.fill();
+  glow(chX, street - 70, 230, 0.4);
+  for (let i = 0; i < 9; i++) {
+    const fx = chX - 26 + (i % 5) * 13 + (i > 4 ? 6 : 0), fy = street - 48 - (i > 4 ? 14 : 0);
+    g.fillStyle = "#fffaf0";
+    g.fillRect(fx - 2, fy, 4, 10);
+    g.fillStyle = "#ff9b3a";
+    g.beginPath();
+    g.ellipse(fx, fy - 4, 2.4, 5, 0, 0, Math.PI * 2);
+    g.fill();
+  }
+  // warm light spilling onto the street
+  g.fillStyle = "rgba(255,190,110,0.16)";
+  g.beginPath();
+  g.moveTo(chX - 42, street);
+  g.lineTo(chX + 42, street);
+  g.lineTo(chX + 190, H);
+  g.lineTo(chX - 190, H);
+  g.fill();
+
+  // people out walking, a few carrying lanterns
+  for (let i = 0; i < 11; i++) {
+    const px = 80 + r() * (W - 160), s = 0.8 + r() * 0.5, py = street + 10 + r() * 60 * s;
+    if (Math.abs(px - chX) < 50) continue;
+    g.fillStyle = "#15131a";
+    g.beginPath();
+    g.ellipse(px, py - 58 * s, 7 * s, 8 * s, 0, 0, Math.PI * 2);
+    g.fill();
+    g.beginPath();
+    g.moveTo(px - 11 * s, py);
+    g.quadraticCurveTo(px - 13 * s, py - 44 * s, px, py - 50 * s);
+    g.quadraticCurveTo(px + 13 * s, py - 44 * s, px + 11 * s, py);
+    g.fill();
+    g.fillStyle = "rgba(255,190,110,0.35)";
+    g.fillRect(px + (px < chX ? 6 : -9) * s, py - 46 * s, 3 * s, 36 * s);
+    if (r() < 0.35) glow(px + 16 * s, py - 22 * s, 18, 0.6);
+  }
+  // falling snow
+  for (let i = 0; i < 900; i++) {
+    g.fillStyle = `rgba(240,240,250,${0.2 + r() * 0.5})`;
+    const s = r() < 0.9 ? 1.4 : 2.6;
+    g.fillRect(r() * W, r() * H, s, s);
+  }
+  // oil: dabs of paint over everything
+  for (let i = 0; i < 5000; i++) {
+    g.fillStyle = `rgba(${r() < 0.5 ? "255,240,220" : "0,0,10"},${0.02 + r() * 0.035})`;
+    g.fillRect(r() * W, r() * H, 6 + r() * 18, 2 + r() * 3);
+  }
+  weave(g, W, H, r, 1.4);
+  return finish(c);
+}
+
 export interface Painting {
   texture: THREE.Texture;
   /** size in metres */
@@ -354,6 +579,8 @@ export interface Painting {
 export function paintings(): Painting[] {
   return [
     { texture: rootCause(), w: 1.3, h: 1.76, frame: "oak", mount: true },
+    { texture: twoHundredDays(), w: 1.9, h: 1.14, frame: "black", mount: true },
+    { texture: nocturne(), w: 2.2, h: 1.41, frame: "none", mount: false },
     { texture: signal(), w: 2.5, h: 1.56, frame: "none", mount: false },
     { texture: pageWithinPage(), w: 1.75, h: 1.75, frame: "black", mount: false },
     { texture: stillLife(), w: 2.1, h: 1.47, frame: "oak", mount: false },

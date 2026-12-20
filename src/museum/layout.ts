@@ -1,9 +1,9 @@
 // The museum's plan, in metres, and the route the visitor walks.
 //
 // Asymmetric volumes wrap three sides of an open, double-height garden court:
-//   lobby (one storey, south) → west gallery (ground floor, works 1–2)
-//   → grand stair → north gallery (upper floor over the court, works 3–4)
-//   → a cantilevered room to the east (work 5) with a window onto the garden.
+//   lobby (one storey, south) → west gallery (ground floor, works 1–3)
+//   → grand stair → north gallery (upper floor over the court, works 4–5)
+//   → a cantilevered room to the east (works 6–7) with a window onto the garden.
 // The east side of the court has no building, only a tall timber screen.
 import { CatmullRomCurve3, Vector3 } from "three";
 import { tour } from "./store";
@@ -46,11 +46,13 @@ const hang = (x: number, y: number, z: number, nx: number, nz: number): Hang => 
   normal: new Vector3(nx, 0, nz),
 });
 export const HANGS: Hang[] = [
-  hang(WEST.x0 + WALL_T, ART_H, 3, 1, 0),
-  hang(WEST.x0 + WALL_T, ART_H, -3.6, 1, 0),
+  hang(WEST.x0 + WALL_T, ART_H, 4.0, 1, 0),
+  hang(WEST.x0 + WALL_T, ART_H, -0.7, 1, 0),
+  hang(WEST.x0 + WALL_T, ART_H, -5.6, 1, 0),
   hang(0.4, L1 + ART_H, NORTH.z0 + WALL_T, 0, 1),
   hang(5.6, L1 + ART_H, NORTH.z0 + WALL_T, 0, 1),
-  hang(BOX.x1 - WALL_T, L1 + ART_H, -8.6, -1, 0),
+  hang(13, L1 + ART_H, BOX.z0 + WALL_T, 0, 1),
+  hang(BOX.x1 - WALL_T, L1 + ART_H, -8.2, -1, 0),
 ];
 export const WORK_COUNT = works.length;
 
@@ -89,17 +91,19 @@ function keys(): Key[] {
     { p: [0.26, 0.26], pos: v(ENTRY_X, EYE, 21), look: v(ENTRY_X, 1.9, 10) },
     { p: [0.32, 0.32], pos: v(ENTRY_X + 0.5, EYE, 11.4), look: v(-1, 3.4, 0) },
     { p: [0.355, 0.385], pos: v(0.8, EYE, 10.6), look: v(-0.4, 4.4, -4) },
-    { p: [0.425, 0.425], pos: v(-11.2, EYE, 9.6), look: v(-11.4, 1.9, 0) },
-    view(0, [0.46, 0.49]),
-    view(1, [0.525, 0.555]),
-    { p: [0.59, 0.59], pos: v(-13.3, EYE + 0.25, -12.3), look: v(-6, 3.2, -12.3) },
+    { p: [0.41, 0.41], pos: v(-11.2, EYE, 9.6), look: v(-11.4, 1.9, 0) },
+    view(0, [0.44, 0.465]),
+    view(1, [0.49, 0.515]),
+    view(2, [0.54, 0.565]),
+    { p: [0.595, 0.595], pos: v(-13.3, EYE + 0.25, -12.3), look: v(-6, 3.2, -12.3) },
     { p: [0.625, 0.625], pos: v(-8, 3.1 + EYE, -12.3), look: v(-2, 6.3, -12.3) },
-    { p: [0.655, 0.655], pos: v(-3, L1 + EYE, -11.6), look: v(1, L1 + 1.6, -8) },
-    view(2, [0.69, 0.72]),
-    view(3, [0.755, 0.785]),
-    { p: [0.82, 0.85], pos: v(4.4, L1 + EYE, -7.0), look: v(2.6, 1.0, 2.4) },
-    view(4, [0.885, 0.915]),
-    { p: [0.96, 1], pos: v(14.4, L1 + EYE, -6.4), look: v(12, L1 + 0.6, 12) },
+    { p: [0.65, 0.65], pos: v(-3, L1 + EYE, -11.6), look: v(1, L1 + 1.6, -8) },
+    view(3, [0.68, 0.705]),
+    view(4, [0.735, 0.76]),
+    { p: [0.79, 0.815], pos: v(4.4, L1 + EYE, -7.0), look: v(2.6, 1.0, 2.4) },
+    view(5, [0.85, 0.875]),
+    view(6, [0.905, 0.93]),
+    { p: [0.965, 1], pos: v(14.4, L1 + EYE, -6.4), look: v(12, L1 + 0.6, 12) },
   ];
 }
 

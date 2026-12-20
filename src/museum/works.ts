@@ -1,4 +1,4 @@
-// The five works on show, in Tony's own order. Text follows the live portfolio.
+// The seven works on show, in Tony's own order. Text follows the live portfolio.
 export const SITE = "https://portfolio-v2-eta-liard.vercel.app";
 
 export interface Work {
@@ -23,6 +23,26 @@ export const works: Work[] = [
     line: "A controlled study of feedback strategies in multi-agent LLM code repair: does diagnosing a bug before fixing it beat simply trying again?",
     metric: "Feedback ~2× repair rate · 6,810 runs",
     image: "/images/projects/rca/repair-rate.png",
+  },
+  {
+    slug: "life200",
+    art: "Two Hundred Days · gouache on paper",
+    title: "Life200",
+    role: "Solo build · live",
+    period: "Oct 2026 – now",
+    line: "A job search and application assistant for international applicants, filtered by each market's visa rules, with AI-drafted CVs, cover letters and interview answers.",
+    metric: "Live demo · 4 job markets · fact-checked AI drafts",
+    image: "/images/projects/life200.png",
+  },
+  {
+    slug: "votive",
+    art: "Nocturne with Lit Windows · oil on canvas",
+    title: "Votive",
+    role: "Solo build · live",
+    period: "Oct 2026 – now",
+    line: "A cozy online town you explore with other people: a café street where you learn real recipes, and a chapel where you can light a candle that burns in real time.",
+    metric: "Live multiplayer · Stripe Checkout · deploys on every push",
+    image: "/images/projects/votive-town.png",
   },
   {
     slug: "regulens",
