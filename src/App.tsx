@@ -1,133 +1,170 @@
-import { useEffect, useRef } from "react";
-import gsap from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Canvas } from "@react-three/fiber";
 import Lenis from "lenis";
-import { curation } from "./curation";
-import "./exhibit.css";
-
-gsap.registerPlugin(ScrollTrigger);
-
-const PORTFOLIO = "https://portfolio-v2-eta-liard.vercel.app";
+import { Scene } from "./museum/Scene";
+import { Ambient } from "./museum/ambient";
+import { tour } from "./museum/store";
+import { smooth } from "./museum/layout";
+import { SITE, workUrl, works } from "./museum/works";
+import "./museum.css";
 
 export default function App() {
-  const root = useRef<HTMLDivElement>(null);
+  const [entered, setEntered] = useState(tour.pinned);
+  const [sound, setSound] = useState(false);
+  const [active, setActive] = useState(-1);
+  const [shown, setShown] = useState(-1); // last work shown, kept while the card fades out
+  const ambient = useMemo(() => new Ambient(), []);
+  const title = useRef<HTMLDivElement>(null);
+  const bar = useRef<HTMLDivElement>(null);
 
+  // scroll drives the tour once the visitor has entered
   useEffect(() => {
-    const lenis = new Lenis({ lerp: 0.075, smoothWheel: true });
-    lenis.on("scroll", ScrollTrigger.update);
-    const tick = (t: number) => lenis.raf(t * 1000);
-    gsap.ticker.add(tick);
-    gsap.ticker.lagSmoothing(0);
-
-    const ctx = gsap.context(() => {
-      /* ---- 1. Entrance: the title recedes, a doorway of light opens ---- */
-      const intro = gsap.timeline({
-        scrollTrigger: { trigger: ".s-intro", start: "top top", end: "+=140%", scrub: 1, pin: true },
-      });
-      intro
-        .to(".intro-type", { yPercent: -30, opacity: 0, ease: "power2.in" }, 0)
-        .fromTo(".doorway", { scaleX: 0.08, scaleY: 0.4, opacity: 0 }, { scaleX: 1, scaleY: 1, opacity: 1, ease: "power2.inOut" }, 0.15)
-        .to(".doorway-glow", { opacity: 1 }, 0.4);
-
-      /* ---- 2. The first work: approach from far to near ---- */
-      const work = gsap.timeline({
-        scrollTrigger: { trigger: ".s-work", start: "top top", end: "+=260%", scrub: 1, pin: true },
-      });
-      work
-        .fromTo(".wall", { scale: 1.25 }, { scale: 1, ease: "none" }, 0)
-        .fromTo(".piece", { scale: 0.34, y: 40 }, { scale: 1, y: 0, ease: "power2.out" }, 0)
-        .fromTo(".picture-light", { opacity: 0 }, { opacity: 1 }, 0.15)
-        .fromTo(".piece-shadow", { opacity: 0 }, { opacity: 1 }, 0.2)
-        .to(".piece", { xPercent: -30, scale: 0.74, ease: "power2.inOut" }, 0.62)
-        .fromTo(".label", { opacity: 0, x: 40 }, { opacity: 1, x: 0, ease: "power2.out" }, 0.7)
-        .fromTo(".label .reveal", { opacity: 0, y: 14 }, { opacity: 1, y: 0, stagger: 0.04 }, 0.75);
-
-      /* ---- 3. Next room teaser ---- */
-      gsap.fromTo(
-        ".next > *",
-        { opacity: 0, y: 30 },
-        { opacity: 1, y: 0, stagger: 0.12, scrollTrigger: { trigger: ".s-next", start: "top 70%", end: "top 30%", scrub: 1 } }
-      );
-    }, root);
-
+    if (!entered || tour.pinned) return;
+    document.documentElement.classList.add("can-scroll");
+    const lenis = new Lenis({ lerp: 0.085, wheelMultiplier: 0.85, touchMultiplier: 1.4 });
+    lenis.on("scroll", () => {
+      tour.target = lenis.limit > 0 ? lenis.scroll / lenis.limit : 0;
+    });
+    let raf = 0;
+    const tick = (t: number) => {
+      lenis.raf(t);
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
     return () => {
-      ctx.revert();
-      gsap.ticker.remove(tick);
+      cancelAnimationFrame(raf);
       lenis.destroy();
     };
+  }, [entered]);
+
+  // overlay text follows the tour without re-rendering React every frame
+  useEffect(() => {
+    let raf = 0;
+    const tick = () => {
+      const p = tour.p;
+      if (title.current) {
+        const o = 1 - smooth(0.012, 0.07, p);
+        title.current.style.opacity = String(o);
+        title.current.style.transform = `translateY(${(1 - o) * -24}px)`;
+        title.current.style.visibility = o < 0.01 ? "hidden" : "visible";
+      }
+      if (bar.current) bar.current.style.transform = `scaleX(${p})`;
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
   }, []);
 
-  const v = curation["votive"];
+  const enter = (withSound: boolean) => {
+    setEntered(true);
+    if (withSound) {
+      ambient.start();
+      setSound(true);
+    }
+  };
+  const toggleSound = () => {
+    if (sound) ambient.stop();
+    else ambient.start();
+    setSound(!sound);
+  };
+
+  const work = shown >= 0 ? works[shown] : null;
 
   return (
-    <div ref={root} className="exhibit">
-      <header className="masthead">
-        <span>Tony Kang</span>
-        <span className="mast-mid">Selected Works — 2023 to 2026</span>
-        <a href={PORTFOLIO}>Portfolio</a>
+    <>
+      <div className="stage">
+        <Canvas
+          shadows="soft"
+          dpr={tour.lite ? [1, 1.25] : [1, 1.5]}
+          gl={{ antialias: false, powerPreference: "high-performance", stencil: false }}
+          camera={{ fov: 42, near: 0.1, far: 4000, position: [-64, 24, 158] }}
+        >
+          <Scene
+            onActive={(i) => {
+              setActive(i);
+              if (i >= 0) setShown(i);
+            }}
+          />
+        </Canvas>
+      </div>
+
+      <div className="scroll-space" style={{ height: entered && !tour.pinned ? "2600vh" : "100vh" }} />
+
+      <header className={`top ${entered ? "in" : ""}`}>
+        <a className="mark" href={SITE}>
+          Tony Kang
+        </a>
+        <nav>
+          <a href={SITE} className="classic">
+            Classic site
+          </a>
+          <button
+            className={`sound ${sound ? "on" : ""}`}
+            onClick={toggleSound}
+            aria-pressed={sound}
+            aria-label={sound ? "Turn sound off" : "Turn sound on"}
+          >
+            <span className="bars" aria-hidden>
+              <i />
+              <i />
+              <i />
+              <i />
+            </span>
+            {sound ? "Sound on" : "Sound off"}
+          </button>
+        </nav>
       </header>
 
-      {/* 1 — Entrance */}
-      <section className="s-intro">
-        <div className="doorway">
-          <div className="doorway-glow" />
-        </div>
-        <div className="intro-type">
-          <p className="eyebrow">An exhibition in ten works</p>
+      <div className={`title-shell ${entered ? "in" : ""}`}>
+        <div ref={title} className="title">
+          <p className="eyebrow">Selected works · 2025 – 2026</p>
           <h1>
-            Selected
-            <br />
-            <em>Works</em>
+            Tony Kang
+            <em>a building to walk through</em>
           </h1>
-          <div className="rule" />
-          <p className="statement">
-            Ten built things, shown as objects. Each began as a problem and became a system — here they hang
-            quietly, to be walked past, considered, and opened.
-          </p>
-          <p className="cue">Scroll to enter</p>
+          <p className="hint">Scroll to approach</p>
         </div>
-      </section>
+      </div>
 
-      {/* 2 — First work */}
-      <section className="s-work">
-        <div className="wall" />
-        <div className="picture-light" />
-        <div className="stage">
-          <figure className="piece">
-            <div className="piece-shadow" />
-            <div className="frame">
-              <div className="mat">
-                <img src="/images/projects/votive.png" alt="Votive — a cathedral interior lit by candles" />
-              </div>
-            </div>
-          </figure>
-
-          <aside className="label">
-            <p className="reveal l-no">No. 01</p>
-            <h2 className="reveal">Votive</h2>
-            <p className="reveal l-meta">2026 · In progress</p>
-            <p className="reveal l-medium">TypeScript, React Three Fiber, WebSocket, SQLite</p>
-            <div className="reveal l-rule" />
-            <p className="reveal l-text">{v.blurb}</p>
-            <p className="reveal l-text muted">
-              A single cathedral at the true scale of Notre-Dame de Paris — 128 metres long, a 33-metre vault. When
-              it is full, visitors wait at the door.
+      <aside className={`label ${active >= 0 ? "show" : ""}`} aria-live="polite">
+        {work && (
+          <>
+            <p className="no">
+              No. {String(shown + 1).padStart(2, "0")} <span>/ {String(works.length).padStart(2, "0")}</span>
             </p>
-            <a className="reveal l-link" href={`${PORTFOLIO}/projects/votive`} target="_blank" rel="noreferrer">
-              View the work <span>→</span>
+            <p className="art">{work.art}</p>
+            <h2>{work.title}</h2>
+            <p className="meta">
+              {work.role} · {work.period}
+            </p>
+            <p className="line">{work.line}</p>
+            <p className="metric">{work.metric}</p>
+            <a href={workUrl(work)} target="_blank" rel="noopener">
+              View the project <span aria-hidden>↗</span>
             </a>
-          </aside>
-        </div>
-      </section>
+          </>
+        )}
+      </aside>
 
-      {/* 3 — Next */}
-      <section className="s-next">
-        <div className="next">
-          <p className="eyebrow">Next room</p>
-          <h3>No. 02 — Focused Group</h3>
-          <p className="statement">Nine further works continue beyond this wall.</p>
+      <div className="progress" aria-hidden>
+        <div ref={bar} />
+      </div>
+
+      {!entered && (
+        <div className="gate">
+          <div className="gate-inner">
+            <p className="eyebrow">Tony Kang · Selected works</p>
+            <h1>A building to walk through</h1>
+            <p className="sub">Seven projects, hung around a quiet garden court.</p>
+            <div className="choices">
+              <button onClick={() => enter(true)}>Enter with sound</button>
+              <button className="ghost" onClick={() => enter(false)}>
+                Enter in silence
+              </button>
+            </div>
+          </div>
         </div>
-      </section>
-    </div>
+      )}
+    </>
   );
 }
