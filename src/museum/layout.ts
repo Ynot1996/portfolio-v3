@@ -30,10 +30,12 @@ export const WALL_T = 0.4;
 export const ANNEX = { x: 45, z: 2, rx: 19, rz: 15 };
 export const LINK = { x0: 9, z0: 8.6, z1: 12.4, h: 4.4 };
 
-export const SUN = new Vector3(-0.62, 0.075, -0.78).normalize();
+/** Late-afternoon sun from the south-west: it falls full on the front the visitor arrives at. */
+export const SUN = new Vector3(-0.72, 0.3, 0.55).normalize();
 export const SKY_PROPS = {
   distance: 3000,
-  sunPosition: SUN.clone().multiplyScalar(100).toArray() as [number, number, number],
+  // the painted sky keeps the sun near the horizon: softer, deeper colour than its light suggests
+  sunPosition: SUN.clone().setY(0.085).multiplyScalar(100).toArray() as [number, number, number],
   turbidity: 6,
   rayleigh: 2.2,
   mieCoefficient: 0.005,
@@ -115,13 +117,15 @@ export const P_FIRST_WORK = 0.35;
 function keys(): Key[] {
   return [
     // high over the countryside, then straight down to the doors
-    pass(-58, 52, 178, 26, -17, 0),
-    pass(-30, 25, 112, 23, -11, 0.07),
-    pass(-11.5, 9, 66, 14, -4.5, 0.13),
-    pass(-4.8, 3.6, 42, 3, 1, 0.17),
-    pass(ENTRY_X, EYE, 22, 0, LEVEL, 0.205),
+    pass(-20, 37, 143, 9, -14, 0),
+    pass(-10, 21.5, 104, 5, -8.5, 0.055),
+    pass(-0.5, 9, 72, 0, -3, 0.105),
+    // to the right of the pool, then back to the middle for the doors
+    pass(4.2, 3.2, 50, -5, 1.5, 0.15),
+    pass(4.4, EYE + 0.2, 35, -6, LEVEL, 0.18),
+    pass(-1.4, EYE, 23, -6, LEVEL, 0.21),
     // in, and round to the left
-    pass(ENTRY_X - 0.1, EYE, 14.5, -2),
+    pass(ENTRY_X, EYE, 15.5, -7),
     pass(-4.9, EYE, 11.4, -18),
     pass(-7.2, EYE, 8.8, -52),
     pass(-9.1, EYE, 6.4, -80),
@@ -173,8 +177,12 @@ function route(): Route {
   for (const key of k) {
     const row = [key.pos.x, key.pos.y, key.pos.z, (key.yaw * Math.PI) / 180, (key.pitch * Math.PI) / 180];
     const [a, b] = key.p!;
-    t.push(a), y.push(row);
-    if (b > a) t.push(b), y.push(row);
+    t.push(a);
+    y.push(row);
+    if (b > a) {
+      t.push(b);
+      y.push(row);
+    }
   }
   // monotone cubic slopes: the view never overshoots a key and swings back
   const n = t.length;
@@ -219,5 +227,5 @@ export function nearness(p: number, i: number) {
 }
 
 /** Glass doors slide open as the visitor reaches them. */
-export const P_DOORS: [number, number] = [0.185, 0.225];
+export const P_DOORS: [number, number] = [0.19, 0.225];
 export const isOutside = (p: number) => p < 0.24;

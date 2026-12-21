@@ -142,8 +142,11 @@ function Rig({ onActive }: { onActive: (i: number) => void }) {
       return;
     }
     dt = Math.min(dt, 0.1);
-    if (tour.pinned) tour.p = tour.target;
-    else {
+    if (tour.pinned || tour.cut) {
+      tour.p = tour.target;
+      tour.cut = false;
+      vel.current = 0;
+    } else {
       // follow the scroll, but no faster than a walk, nor than a comfortable
       // turn: quick over the fields, an unhurried stroll once through the doors
       pose(tour.p - 0.001, probe[0], turn[0]);
@@ -152,12 +155,14 @@ function Rig({ onActive }: { onActive: (i: number) => void }) {
       const turnPerP = turn[0].distanceTo(turn[1]) / 0.002;
       const indoors = smooth(0.12, 0.225, tour.p);
       const behind = tour.target - tour.p;
-      const brisk = 1 + 0.6 * smooth(0.08, 0.3, Math.abs(behind)); // catching up after a long scroll
-      const vmax = THREE.MathUtils.lerp(20, 1.5, indoors) * brisk;
+      // a fast wheel runs ahead of the walk: the further behind, the brisker the
+      // pace, though the turns quicken far less than the steps
+      const brisk = 1 + 1.8 * smooth(0.012, 0.12, Math.abs(behind));
+      const vmax = THREE.MathUtils.lerp(15, 1.6, indoors) * brisk;
       // where the route pauses at a work it covers no ground, so progress itself is capped too
       const cap = Math.min(
         vmax / Math.max(metresPerP, 1e-3),
-        (TURN * brisk) / Math.max(turnPerP, 1e-3),
+        (TURN * (0.65 + 0.35 * brisk)) / Math.max(turnPerP, 1e-3),
         THREE.MathUtils.lerp(0.035, 0.016, indoors) * brisk,
       );
       const want = THREE.MathUtils.clamp((behind * (1 - Math.exp(-dt * 4))) / dt, -cap, cap);

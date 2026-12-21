@@ -151,7 +151,7 @@ export interface SkyLook {
 }
 
 export const LOOKS: Record<SkyKind, SkyLook> = {
-  clear: { fog: "#c4ccd2", density: 0.0016, sun: 3.0, sunColor: "#ffbb88", hemi: 0.5, hemiSky: "#a9bcd6", env: 0.62, turbidity: 3.5, rayleigh: 1.6, clouds: 0.18, cloudLight: "#fff3e6", cloudShade: "#b9bcc6", snowCover: 0 },
+  clear: { fog: "#c4ccd2", density: 0.0016, sun: 2.7, sunColor: "#ffc798", hemi: 0.5, hemiSky: "#a9bcd6", env: 0.42, turbidity: 3, rayleigh: 2, clouds: 0.22, cloudLight: "#fff3e6", cloudShade: "#b9bcc6", snowCover: 0 },
   cloudy: { fog: "#b9c0c5", density: 0.002, sun: 2.0, sunColor: "#ffc79c", hemi: 0.65, hemiSky: "#a7b4c4", env: 0.6, turbidity: 7, rayleigh: 1.3, clouds: 0.48, cloudLight: "#f6efe8", cloudShade: "#9ea3ad", snowCover: 0 },
   overcast: { fog: "#aeb3b6", density: 0.0026, sun: 0.75, sunColor: "#e9dccd", hemi: 1.0, hemiSky: "#b4b9bf", env: 0.55, turbidity: 12, rayleigh: 0.8, clouds: 0.92, cloudLight: "#cfd0d2", cloudShade: "#9a9da2", snowCover: 0 },
   fog: { fog: "#b8bbbb", density: 0.0068, sun: 0.5, sunColor: "#e6dccf", hemi: 1.05, hemiSky: "#bfc2c3", env: 0.5, turbidity: 14, rayleigh: 0.6, clouds: 1, cloudLight: "#c9cbcb", cloudShade: "#b0b3b4", snowCover: 0 },

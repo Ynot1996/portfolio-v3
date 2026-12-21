@@ -29,6 +29,7 @@ export default function App() {
   const lenisRef = useRef<Lenis | null>(null);
   const [walking, setWalking] = useState(false);
   const [veil, setVeil] = useState(false);
+  const [away, setAway] = useState(false); // off from the opening view
   const touch = useMemo(() => matchMedia("(pointer: coarse)").matches, []);
   const bar = useRef<HTMLDivElement>(null);
 
@@ -92,6 +93,7 @@ export default function App() {
         title.current.style.transform = `translateY(${(1 - o) * -24}px)`;
         title.current.style.visibility = o < 0.01 ? "hidden" : "visible";
       }
+      setAway(p > 0.03 || tour.mode === "walk");
       if (bar.current) bar.current.style.transform = `scaleX(${p})`;
       raf = requestAnimationFrame(tick);
     };
@@ -119,6 +121,22 @@ export default function App() {
     addEventListener("keydown", esc);
     return () => removeEventListener("keydown", esc);
   });
+
+  // back to the view from the air, from anywhere, in one fade
+  const toStart = () => {
+    setVeil(true);
+    setTimeout(() => {
+      tour.mode = "tour";
+      setWalking(false);
+      document.documentElement.classList.remove("walking");
+      lenisRef.current?.start();
+      lenisRef.current?.scrollTo(0, { immediate: true, force: true });
+      tour.target = 0;
+      tour.cut = true;
+      setActive(-1);
+      setTimeout(() => setVeil(false), 160);
+    }, 320);
+  };
 
   const toggleSound = () => {
     if (sound) ambient.stop();
@@ -159,6 +177,14 @@ export default function App() {
           <a href={SITE} className="classic">
             Classic site
           </a>
+          {!tour.pinned && (
+            <button className={`mode home ${away ? "" : "gone"}`} onClick={toStart} tabIndex={away ? 0 : -1} aria-hidden={!away} aria-label="Back to the start">
+              <svg className="speaker" viewBox="0 0 24 24" aria-hidden>
+                <path d="M4 11.5L12 5l8 6.5M6.5 10v9h11v-9" />
+              </svg>
+              <span>Back to start</span>
+            </button>
+          )}
           {!tour.pinned && (
             <button className={`mode ${walking ? "on" : ""}`} onClick={() => switchMode(!walking)} aria-pressed={walking}>
               <svg className="speaker" viewBox="0 0 24 24" aria-hidden>

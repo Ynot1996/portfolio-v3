@@ -90,7 +90,7 @@ const hedgeAllowed = (x: number, z: number) =>
   !onSite(x, z, 3) && lake(x, z) < -5 && fromBuilding(x, z) > 62 && fromPath(x, z) > 18 && Math.hypot(x, z) < 480 && !(x < ENTRY_X && z > -70 && z < 210) && fromLane(x, z) > 5 && fromTrack(drive, x, z) > 8 && eastward(x, z) > 72;
 
 /** Single oaks standing in the meadows near the museum (grown leaf by leaf in Landscape). */
-export const LONE_OAKS: [number, number, number][] = [[-46, 28, 1.25], [-30, -34, 1.15], [56, 54, 1.2], [44, 112, 1.15], [-72, 150, 1.1]];
+export const LONE_OAKS: [number, number, number][] = [[-30, -34, 1.15], [-72, 150, 1.1]];
 
 // ---------------------------------------------------------------- shapes
 
@@ -383,9 +383,9 @@ export function countryside() {
 
   // a herd of Friesians on the rise to the east
   const herd: Spot[] = [];
-  for (let tries = 0; herd.length < 14 && tries < 500; tries++) {
-    const x = 128 + (r() - 0.5) * 70, z = 18 + (r() - 0.5) * 50;
-    if (onHedge(x, z) || farmland(x, z) < 0.9 || fromLane(x, z) < 8) continue;
+  for (let tries = 0; herd.length < 9 && tries < 500; tries++) {
+    const x = 116 + (r() - 0.5) * 44, z = -34 + (r() - 0.5) * 34;
+    if (onHedge(x, z) || farmland(x, z) < 0.3 || fromLane(x, z) < 8) continue;
     herd.push({ x, y: groundHeight(x, z), z, turn: r() * Math.PI * 2, scale: [1, 1, 1], colour: new THREE.Color(1, 1, 1) });
   }
   patches(group, cow(77), fleece, herd, 400);

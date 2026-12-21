@@ -134,6 +134,14 @@ export function village(height: (x: number, z: number) => number) {
     sites.push({ x, z, r: 12 });
   }
 
-  const mesh = new THREE.Mesh(p.merge(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, envMapIntensity: 0.5 }));
+  // seen from afar: soften the painted walls and tiles so they stay background
+  const geo = p.merge();
+  const c = geo.getAttribute("color") as THREE.BufferAttribute;
+  for (let i = 0; i < c.count; i++) {
+    const cr = c.getX(i), cg = c.getY(i), cb = c.getZ(i);
+    const l = (0.3 * cr + 0.55 * cg + 0.15 * cb) * 0.5, k = 0.5;
+    c.setXYZ(i, cr * k + l * 0.8, cg * k + l * 0.8, cb * k + l * 0.76);
+  }
+  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, envMapIntensity: 0.5 }));
   return { mesh, sites };
 }

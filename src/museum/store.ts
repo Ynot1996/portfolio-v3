@@ -16,6 +16,8 @@ export const tour = {
   portrait: false,
   /** Glide the tour to p, as if the visitor had scrolled there (set by the page). */
   goto: null as null | ((p: number) => void),
+  /** Set to jump straight to target, with no walk between (behind a fade). */
+  cut: false,
   /** "tour": scroll walks the route; "walk": the visitor roams freely. */
   mode: "tour" as "tour" | "walk",
   /** In walk mode, how open the entrance doors are (0..1). */

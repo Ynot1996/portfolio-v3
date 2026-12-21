@@ -32,7 +32,9 @@ export function Landscape() {
       gp.setXYZ(i, x, y, groundHeight(x, -y)); // plane is laid flat: its y is -z
       guv.setXY(i, x / 6, y / 6);
       const n = 0.5 * Math.sin(x * 0.043 + Math.sin(y * 0.021) * 2) + 0.35 * Math.sin(y * 0.067 + 1.7) * Math.sin(x * 0.029) + 0.2 * Math.sin((x + y) * 0.11);
-      const k = 0.82 + n * 0.16;
+      // the lawn round the museum catches the light; the land dims away from it, so the eye settles there
+      const focus = THREE.MathUtils.lerp(1.3, 0.78, THREE.MathUtils.smoothstep(Math.hypot(x - 14, (-y - 18) * 1.1), 45, 150));
+      const k = (0.82 + n * 0.16) * focus;
       fieldTint(x, -y, crop);
       tint.push(k * (1 + n * 0.05) * crop.r, k * crop.g, k * (1 - n * 0.06) * crop.b);
     }
@@ -87,7 +89,7 @@ export function Landscape() {
     posts.castShadow = true;
     g.add(posts, glow);
 
-    // trees: an avenue beside the path, a few around the building
+    // trees: a few behind the building and out in the meadows; the front is left clear
     const r = rng(1234);
     const kinds = [0, 1, 2, 3].map((i) => tree(MEADOW, 300 + i));
     const oaks = [0, 1].map((i) => tree(OAK, 500 + i));
@@ -103,10 +105,6 @@ export function Landscape() {
       tr.rotation.y = r() * Math.PI * 2;
       g.add(tr);
     };
-    along(drive, 17, 12).forEach((s, i) => {
-      const side = i % 2 ? 1 : -1, off = 8 + r() * 4;
-      plant(s.x - s.dz * side * off, s.z + s.dx * side * off, 0.9 + r() * 0.4);
-    });
     for (const [x, z, s] of [[-23, -4, 1.2], [-26, 10, 1.0], [-19, -20, 1.3], [4, -24, 1.2], [16, -22, 1.0]])
       plant(x, z, s);
     for (const [x, z, s] of LONE_OAKS) plant(x, z, s, oaks);

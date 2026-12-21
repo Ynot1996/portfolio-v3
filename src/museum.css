@@ -41,6 +41,8 @@ a { text-decoration: none; }
 .mode { display: inline-flex; gap: 8px; align-items: center; padding: 8px 15px 8px 11px;
   font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; border-radius: 999px;
   border: 1px solid rgba(243, 237, 228, 0.22); background: rgba(20, 17, 15, 0.28); backdrop-filter: blur(10px); cursor: pointer; transition: border-color 0.3s; }
+.home { transition: border-color 0.3s, opacity 0.4s, visibility 0.4s; }
+.home.gone { opacity: 0; visibility: hidden; }
 .mode:hover { border-color: rgba(243, 237, 228, 0.6); }
 .mode.on { border-color: rgba(255, 199, 143, 0.55); }
 .mode.on .speaker { color: var(--warm); }
@@ -68,14 +70,14 @@ html.walking .stage:active { cursor: grabbing; }
 
 /* opening title */
 .title {
-  position: fixed; left: clamp(18px, 6vw, 96px); bottom: clamp(60px, 14vh, 150px); z-index: 4;
+  position: fixed; left: clamp(18px, 6vw, 96px); bottom: clamp(48px, 9vh, 96px); z-index: 4;
   pointer-events: none;
 }
 .title-shell { animation: fade 1.6s ease 0.5s both; }
 .eyebrow { font-size: 11px; letter-spacing: 0.3em; text-transform: uppercase; color: var(--muted); margin: 0 0 18px; }
 .title h1 {
   font-family: var(--serif); font-weight: 400; margin: 0;
-  font-size: clamp(54px, 9vw, 132px); line-height: 0.92; letter-spacing: -0.02em;
+  font-size: clamp(48px, 6.4vw, 100px); line-height: 0.92; letter-spacing: -0.02em;
   text-shadow: 0 2px 40px rgba(0, 0, 0, 0.35);
 }
 .hint { margin-top: 34px; font-size: 11px; letter-spacing: 0.3em; text-transform: uppercase; color: var(--muted); }
@@ -143,7 +145,9 @@ html.walking .stage:active { cursor: grabbing; }
 @keyframes fade { from { opacity: 0; } }
 
 @media (max-width: 640px) {
-  .classic { display: none; }
+  .classic, .home span { display: none; }
+  .home { padding: 8px 10px; }
+  .home.gone { display: none; }
   .wx { padding: 7px 12px 7px 10px; }
   .walk-hint { white-space: normal; width: calc(100vw - 40px); text-align: center; bottom: 84px; }
   .wx-desc { display: none; }

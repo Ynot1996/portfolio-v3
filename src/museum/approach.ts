@@ -37,7 +37,7 @@ export function approach(water: THREE.Material, crowd: Painter) {
     [POOL.x0 - 0.35, POOL.z0 - 0.35, POOL.x1 + 0.35, POOL.z1 + 0.35],
     ...BORDERS.map((b) => [b.x0 - 0.9, b.z0, b.x1 + 0.9, b.z1] as [number, number, number, number]),
   ];
-  world.posts.approach = [[RING.x, RING.z, 1.4], [-36, 86, 1.3], [-50, 40, 1.3]];
+  world.posts.approach = [[RING.x, RING.z, 1.4], [-37, 58, 1.3]];
   const o = new THREE.Object3D();
 
   // ---- the reflecting pool, in a crisp stone kerb
@@ -169,14 +169,13 @@ export function approach(water: THREE.Material, crowd: Painter) {
   }
   person(crowd, 7, "walk", at(out.x + out.dz * 0.8, groundHeight(out.x, out.z) + 0.02, out.z - out.dx * 0.8, 0, Math.atan2(out.dx, out.dz)), 0.99);
   walk(RING.x + 1.8, RING.z + 1.6, face(RING.x + 1.8, RING.z + 1.6, RING.x, RING.z), 12, "look"); // at the ring
-  walk(3, 23, face(3, 23, 0, 14), 21, "stand"); // on the forecourt, looking up
-  walk(4.1, 23.6, face(4.1, 23.6, 0, 14), 22, "stand");
+  walk(9, 21.4, face(9, 21.4, 2, 14), 21, "stand"); // on the forecourt, looking up
+  walk(10.1, 22, face(10.1, 22, 2, 14), 22, "stand");
   walk(POOL.x0 - 0.9, 35.2, face(POOL.x0 - 0.9, 35.2, ENTRY_X, 41), 23, "look"); // by the pool
   person(crowd, 31, "sitBench", at(PLAZA.x0 + 1.25, 0.02, 42.9, 0, Math.PI / 2)); // on a bench
 
-  // a picnic on the meadow by the lake, and another further along the shore
-  g.add(picnic(-36, groundHeight(-36, 86), 86, 0.5, crowd, "#b2322b", 1));
-  g.add(picnic(-50, groundHeight(-50, 40), 40, -0.9, crowd, "#3a5a8a", 2));
+  // a picnic on the meadow by the lake
+  g.add(picnic(-37, groundHeight(-37, 58), 58, 0.5, crowd, "#b2322b", 1));
 
   return g;
 }
