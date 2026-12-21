@@ -37,7 +37,7 @@ export function approach(water: THREE.Material, crowd: Painter) {
     [POOL.x0 - 0.35, POOL.z0 - 0.35, POOL.x1 + 0.35, POOL.z1 + 0.35],
     ...BORDERS.map((b) => [b.x0 - 0.9, b.z0, b.x1 + 0.9, b.z1] as [number, number, number, number]),
   ];
-  world.posts.approach = [[RING.x, RING.z, 1.4], [-37, 58, 1.3]];
+  world.posts.approach = [[RING.x, RING.z, 1.4], [-29, 60, 1.3]];
   const o = new THREE.Object3D();
 
   // ---- the reflecting pool, in a crisp stone kerb
@@ -175,7 +175,7 @@ export function approach(water: THREE.Material, crowd: Painter) {
   person(crowd, 31, "sitBench", at(PLAZA.x0 + 1.25, 0.02, 42.9, 0, Math.PI / 2)); // on a bench
 
   // a picnic on the meadow by the lake
-  g.add(picnic(-37, groundHeight(-37, 58), 58, 0.5, crowd, "#b2322b", 1));
+  g.add(picnic(-29, groundHeight(-29, 60), 60, 0.5, crowd, "#b2322b", 1));
 
   return g;
 }

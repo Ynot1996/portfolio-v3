@@ -174,9 +174,6 @@ export default function App() {
           Tony Kang
         </a>
         <nav>
-          <a href={SITE} className="classic">
-            Classic site
-          </a>
           {!tour.pinned && (
             <button className={`mode home ${away ? "" : "gone"}`} onClick={toStart} tabIndex={away ? 0 : -1} aria-hidden={!away} aria-label="Back to the start">
               <svg className="speaker" viewBox="0 0 24 24" aria-hidden>
@@ -185,6 +182,9 @@ export default function App() {
               <span>Back to start</span>
             </button>
           )}
+          <a href={SITE} className="classic">
+            Classic site
+          </a>
           {!tour.pinned && (
             <button className={`mode ${walking ? "on" : ""}`} onClick={() => switchMode(!walking)} aria-pressed={walking}>
               <svg className="speaker" viewBox="0 0 24 24" aria-hidden>
