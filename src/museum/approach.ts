@@ -1,6 +1,6 @@
 // The approach to the museum: a square pool in a stone water court before the
-// doors, flower borders and clipped yews either side, benches, three
-// sculptures on the lawn, and a few visitors about.
+// doors, flower borders and clipped yews either side, benches, a bronze ring
+// on the lawn, and a few visitors about.
 import * as THREE from "three";
 import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { ENTRY_X } from "./layout";
@@ -37,7 +37,7 @@ export function approach(water: THREE.Material, crowd: Painter) {
     [POOL.x0 - 0.35, POOL.z0 - 0.35, POOL.x1 + 0.35, POOL.z1 + 0.35],
     ...BORDERS.map((b) => [b.x0 - 0.9, b.z0, b.x1 + 0.9, b.z1] as [number, number, number, number]),
   ];
-  world.posts.approach = [[RING.x, RING.z, 1.4], [-20, 66, 1.0], [-18, 98, 1.0], [-36, 86, 1.3], [-50, 40, 1.3]];
+  world.posts.approach = [[RING.x, RING.z, 1.4], [-36, 86, 1.3], [-50, 40, 1.3]];
   const o = new THREE.Object3D();
 
   // ---- the reflecting pool, in a crisp stone kerb
@@ -108,7 +108,7 @@ export function approach(water: THREE.Material, crowd: Painter) {
     g.add(box);
   }
 
-  // ---- clipped yew cones at the corners of the court and where the drive leaves it
+  // ---- clipped yew cones at the corners of the court
   const cone = new THREE.ConeGeometry(0.9, 2.8, 14, 3);
   cone.translate(0, 1.4, 0);
   const yews: [number, number][] = [];
@@ -116,7 +116,6 @@ export function approach(water: THREE.Material, crowd: Painter) {
     const x = B.x0 < ENTRY_X ? B.x0 - 0.55 : B.x1 + 0.55;
     yews.push([x, B.z0 - 0.9], [x, B.z1 + 0.9]);
   }
-  for (const s of along(drive, 9, 2.5, 30)) for (const side of [-1, 1]) yews.push([s.x - s.dz * side * 3.6, s.z + s.dx * side * 3.6]);
   const ym = new THREE.InstancedMesh(cone, seasonal(new THREE.MeshStandardMaterial({ color: "#2f4426", roughness: 1 }), "foliage"), yews.length);
   yews.forEach(([x, z], i) => {
     o.position.set(x, groundHeight(x, z), z);
@@ -140,9 +139,8 @@ export function approach(water: THREE.Material, crowd: Painter) {
   bm.castShadow = true;
   g.add(bm);
 
-  // ---- three sculptures on the west lawn
+  // ---- a bronze ring on the west lawn
   const bronze = new THREE.MeshStandardMaterial({ color: "#7a5a3a", metalness: 0.85, roughness: 0.32, envMapIntensity: 1.2 });
-  const steel = new THREE.MeshStandardMaterial({ color: "#d9dadc", metalness: 1, roughness: 0.12, envMapIntensity: 1.4 });
   const plinth = new THREE.MeshStandardMaterial({ color: "#c9c2b6", roughness: 0.85 });
   const addPlinth = (x: number, z: number, w: number, h: number) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, w), plinth);
@@ -157,31 +155,6 @@ export function approach(water: THREE.Material, crowd: Painter) {
   ring.rotation.y = 0.6;
   ring.castShadow = true;
   g.add(ring);
-  // a polished steel ribbon, twisting upward
-  addPlinth(-20, 66, 1.6, 0.5);
-  const twist = new THREE.CatmullRomCurve3(
-    Array.from({ length: 40 }, (_, i) => {
-      const t = i / 39;
-      return new THREE.Vector3(Math.sin(t * 5.2) * 0.7, 0.5 + t * 4.2, Math.cos(t * 5.2) * 0.7 * (1 - t * 0.4));
-    }),
-  );
-  const ribbon = new THREE.Mesh(new THREE.TubeGeometry(twist, 120, 0.16, 10), steel);
-  ribbon.position.set(-20, 0, 66);
-  ribbon.scale.set(1, 1, 0.45);
-  ribbon.castShadow = true;
-  g.add(ribbon);
-  // a cairn of smooth stone discs
-  const discs = new Painter();
-  let y = 0;
-  for (let i = 0; i < 6; i++) {
-    const rad = 0.9 - i * 0.11 + (r() - 0.5) * 0.08, h = 0.34 - i * 0.02;
-    discs.add(new THREE.CylinderGeometry(rad, rad * 1.04, h, 28), i % 2 ? "#5d5a55" : "#8a857c", at((r() - 0.5) * 0.12, y + h / 2, (r() - 0.5) * 0.12, (r() - 0.5) * 0.06, 0, (r() - 0.5) * 0.06));
-    y += h;
-  }
-  const cairn = new THREE.Mesh(discs.merge(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55 }));
-  cairn.position.set(-18, 0, 98);
-  cairn.castShadow = true;
-  g.add(cairn);
 
   // ---- visitors, not many
   const face = (x: number, z: number, tx: number, tz: number) => Math.atan2(tx - x, tz - z);
@@ -196,7 +169,6 @@ export function approach(water: THREE.Material, crowd: Painter) {
   }
   person(crowd, 7, "walk", at(out.x + out.dz * 0.8, groundHeight(out.x, out.z) + 0.02, out.z - out.dx * 0.8, 0, Math.atan2(out.dx, out.dz)), 0.99);
   walk(RING.x + 1.8, RING.z + 1.6, face(RING.x + 1.8, RING.z + 1.6, RING.x, RING.z), 12, "look"); // at the ring
-  walk(-21.6, 64.2, face(-21.6, 64.2, -20, 66), 15, "look"); // at the ribbon
   walk(3, 23, face(3, 23, 0, 14), 21, "stand"); // on the forecourt, looking up
   walk(4.1, 23.6, face(4.1, 23.6, 0, 14), 22, "stand");
   walk(POOL.x0 - 0.9, 35.2, face(POOL.x0 - 0.9, 35.2, ENTRY_X, 41), 23, "look"); // by the pool

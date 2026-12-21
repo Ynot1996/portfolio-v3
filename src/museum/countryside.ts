@@ -62,9 +62,11 @@ const hash = (i: number, j: number) => {
 const CROPS = ["#5f6e34", "#6b7a3a", "#56662f", "#748040", "#5f6e34", "#6b7a3a", "#a08e4c", "#b39a52", "#7d7a3e", "#6a5a3c"];
 const BASE_TURF = new THREE.Color("#5f6e34");
 
+/** The farm is the land to the east; behind the museum and round the lake it stays open grassland. */
+const eastward = (x: number, z: number) => x + 10 * Math.sin(z * 0.012 + 0.4);
 /** 0 in the museum's own meadow, 1 out in the farmland. */
 const farmland = (x: number, z: number) =>
-  Math.min(sm(fromBuilding(x, z), 55, 95), sm(fromPath(x, z), 16, 42), sm(-lake(x, z), 4, 12));
+  Math.min(sm(fromBuilding(x, z), 55, 95), sm(fromPath(x, z), 16, 42), sm(-lake(x, z), 4, 12), sm(eastward(x, z), 52, 92));
 
 /** Vertex tint for the ground: the field's crop relative to the plain turf. */
 export function fieldTint(x: number, z: number, out: THREE.Color) {
@@ -83,7 +85,7 @@ export function fieldTint(x: number, z: number, out: THREE.Color) {
 let sites: Site[] = [];
 const onSite = (x: number, z: number, pad: number) => sites.some((s) => Math.hypot(x - s.x, z - s.z) < s.r + pad);
 const hedgeAllowed = (x: number, z: number) =>
-  !onSite(x, z, 3) && lake(x, z) < -5 && fromBuilding(x, z) > 62 && fromPath(x, z) > 18 && Math.hypot(x, z) < 480 && !(x < ENTRY_X && z > -70 && z < 210) && fromLane(x, z) > 5 && fromTrack(drive, x, z) > 8;
+  !onSite(x, z, 3) && lake(x, z) < -5 && fromBuilding(x, z) > 62 && fromPath(x, z) > 18 && Math.hypot(x, z) < 480 && !(x < ENTRY_X && z > -70 && z < 210) && fromLane(x, z) > 5 && fromTrack(drive, x, z) > 8 && eastward(x, z) > 72;
 
 /** Single oaks standing in the meadows near the museum (grown leaf by leaf in Landscape). */
 export const LONE_OAKS: [number, number, number][] = [[-46, 28, 1.25], [-30, -34, 1.15], [56, 54, 1.2], [44, 112, 1.15], [-72, 150, 1.1]];

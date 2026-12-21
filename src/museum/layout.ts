@@ -72,17 +72,36 @@ interface Key {
 const v = (x: number, y: number, z: number) => new Vector3(x, y, z);
 const UP = new Vector3(0, 1, 0);
 
-/** Stand back from a work and frame it a little right of centre. */
+const VIEW_DIST = 5.1;
+let frameShift = 0;
+/** Works are framed in the middle of the screen; only where the window is too
+ *  narrow for the wall label beside them do they slide right, just clear of it. */
+export function setViewport(w: number, h: number, fovDeg: number) {
+  let shift = 0;
+  if (w > 900 && w / h > 0.9) {
+    const halfW = VIEW_DIST * Math.tan(((fovDeg / 2) * Math.PI) / 180) * (w / h); // metres
+    const perM = w / 2 / halfW;
+    const label = Math.min(500, Math.max(340, 0.31 * w)) + Math.min(64, Math.max(24, 0.035 * w)) + 28;
+    shift = Math.max(0, 1.45 - (w / 2 - label) / perM);
+  }
+  shift = Math.round(shift * 20) / 20;
+  if (shift !== frameShift) {
+    frameShift = shift;
+    cached = null;
+  }
+}
+
+/** Stand back from a work and frame it in the middle (see setViewport). */
 function view(i: number, p: [number, number]): Key {
   const { pos, normal } = HANGS[i];
   const floor = pos.y - ART_H;
   const facing = normal.clone().negate();
   const right = facing.clone().cross(UP).normalize();
-  const shift = tour.portrait ? 0 : 0.55;
+  const shift = frameShift;
   return {
     p,
     work: i,
-    pos: pos.clone().addScaledVector(normal, 5.1).setY(floor + EYE),
+    pos: pos.clone().addScaledVector(normal, VIEW_DIST).setY(floor + EYE),
     look: pos.clone().addScaledVector(right, -shift),
   };
 }

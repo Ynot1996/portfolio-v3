@@ -82,25 +82,31 @@ html.walking .stage:active { cursor: grabbing; }
 .hint::after { content: ""; display: block; width: 1px; height: 46px; margin-top: 14px; background: linear-gradient(var(--ink), transparent); animation: drop 2.2s ease-in-out infinite; transform-origin: top; }
 @keyframes drop { 0% { transform: scaleY(0); } 50% { transform: scaleY(1); } 100% { transform: scaleY(1); opacity: 0; } }
 
-/* wall label for the work in front of the visitor */
+/* wall label for the work in front of the visitor: large, on the left, beside the work */
 .label {
-  position: fixed; z-index: 4; left: clamp(18px, 4vw, 56px); bottom: clamp(24px, 6vh, 64px);
-  width: min(400px, calc(100vw - 36px));
-  padding: 26px 28px 24px; border-radius: 4px;
-  background: rgba(22, 19, 16, 0.55); backdrop-filter: blur(16px) saturate(1.2);
+  position: fixed; z-index: 4; left: clamp(24px, 3.5vw, 64px); top: 50%;
+  width: clamp(340px, 31vw, 500px);
+  padding: clamp(28px, 2.6vw, 40px) clamp(28px, 2.6vw, 40px) clamp(26px, 2.4vw, 36px); border-radius: 4px;
+  background: rgba(22, 19, 16, 0.58); backdrop-filter: blur(16px) saturate(1.2);
   border: 1px solid rgba(243, 237, 228, 0.12);
-  opacity: 0; transform: translateY(16px); pointer-events: none;
+  opacity: 0; transform: translateY(calc(-50% + 16px)); pointer-events: none;
   transition: opacity 0.6s ease, transform 0.8s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
-.label.show { opacity: 1; transform: none; pointer-events: auto; }
-.label .no { margin: 0 0 14px; font-size: 11px; letter-spacing: 0.28em; color: var(--warm); }
+.label.show { opacity: 1; transform: translateY(-50%); pointer-events: auto; }
+.label .no { margin: 0 0 18px; font-size: 12px; letter-spacing: 0.28em; color: var(--warm); }
 .label .no span { color: var(--muted); }
-.label .art { margin: -6px 0 12px; font-family: var(--serif); font-style: italic; font-size: 14px; color: var(--muted); }
-.label h2 { font-family: var(--serif); font-weight: 400; font-size: 28px; line-height: 1.12; margin: 0 0 8px; }
-.label .meta { margin: 0 0 16px; font-size: 12px; color: var(--muted); letter-spacing: 0.04em; }
-.label .line { margin: 0 0 14px; font-size: 14.5px; line-height: 1.6; }
-.label .metric { margin: 0 0 20px; font-size: 12.5px; color: var(--muted); font-style: italic; font-family: var(--serif); }
-.label a { font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase; border-bottom: 1px solid var(--warm); padding-bottom: 3px; }
+.label .art { margin: -6px 0 14px; font-family: var(--serif); font-style: italic; font-size: clamp(15px, 1.15vw, 18px); color: var(--muted); }
+.label h2 { font-family: var(--serif); font-weight: 400; font-size: clamp(34px, 3vw, 48px); line-height: 1.08; margin: 0 0 12px; }
+.label .meta { margin: 0 0 20px; font-size: clamp(13px, 0.95vw, 15px); color: var(--muted); letter-spacing: 0.04em; }
+.label .line { margin: 0 0 18px; font-size: clamp(16px, 1.2vw, 19px); line-height: 1.6; }
+.label .metric { margin: 0 0 26px; font-size: clamp(14px, 1vw, 16px); color: var(--muted); font-style: italic; font-family: var(--serif); }
+.label a { font-size: 13px; letter-spacing: 0.16em; text-transform: uppercase; border-bottom: 1px solid var(--warm); padding-bottom: 3px; }
+@media (max-width: 900px), (max-aspect-ratio: 9/10) {
+  .label { top: auto; bottom: clamp(18px, 5vh, 56px); width: min(420px, calc(100vw - 36px)); padding: 24px 26px 22px; transform: translateY(16px); }
+  .label.show { transform: none; }
+  .label h2 { font-size: 28px; }
+  .label .line { font-size: 15px; }
+}
 
 .progress { position: fixed; left: 0; right: 0; bottom: 0; height: 2px; z-index: 4; background: rgba(243, 237, 228, 0.08); }
 .progress div { height: 100%; background: var(--warm); transform-origin: left; transform: scaleX(0); }

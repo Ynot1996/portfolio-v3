@@ -9,7 +9,7 @@ import { Annex } from "./Annex";
 import { Garden } from "./Garden";
 import { Landscape } from "./Landscape";
 import { Artworks } from "./Artworks";
-import { ENTRY_X, HANGS, LOBBY, WORK_COUNT, nearness, pose, smooth } from "./layout";
+import { ENTRY_X, HANGS, LOBBY, WORK_COUNT, nearness, pose, setViewport, smooth } from "./layout";
 import { blocked, floorAt, world } from "./collide";
 import { Atmosphere } from "./Atmosphere";
 import { tour } from "./store";
@@ -121,12 +121,14 @@ function Rig({ onActive }: { onActive: (i: number) => void }) {
   }, [pointer]);
 
   const head = useRef(new THREE.Vector2());
-  const aspect = useThree((s) => s.size.width / s.size.height);
+  const size = useThree((s) => s.size);
+  const aspect = size.width / size.height;
   useEffect(() => {
     tour.portrait = aspect < 0.9;
     camera.fov = aspect < 0.9 ? 66 : aspect < 1.3 ? 52 : 42;
     camera.updateProjectionMatrix();
-  }, [aspect, camera]);
+    setViewport(size.width, size.height, camera.fov);
+  }, [aspect, camera, size.width, size.height]);
 
   const vel = useRef(0);
   const facing = useRef(new THREE.Vector3());
