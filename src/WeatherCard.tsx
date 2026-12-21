@@ -64,7 +64,7 @@ export function WeatherCard() {
             {temp && <b>{temp}</b>}
           </span>
           <span className="wx-desc">
-            {w.liveSky ? w.label : `${SKY_NAMES[w.sky]} (preview)`} · {cap(w.season)}
+            {w.liveSky ? w.label : SKY_NAMES[w.sky]} · {cap(w.season)}
           </span>
         </span>
       </button>

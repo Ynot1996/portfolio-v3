@@ -1,16 +1,15 @@
 import { useMemo } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { ENTRY_X, LOBBY } from "./layout";
 import { seasonal } from "./weather";
 import { MEADOW, OAK, grass, tree } from "./plants";
 import { pavers, rng, turf } from "./textures";
 import { LONE_OAKS, countryside, fieldTint, groundHeight } from "./countryside";
 import { approach } from "./approach";
-import { DRIVE_W, PLAZA, along, drive, fromTrack, ribbon } from "./route";
+import { DRIVE_W, FORE, WALK, along, drive, ribbon } from "./route";
+import { mirrored } from "./mirror";
 import { Painter, at, person } from "./life";
 
-const FORE = { x0: -20, x1: 16, z0: LOBBY.z1, z1: 30 };
 
 export function Landscape() {
   const scene = useMemo(() => {
@@ -60,7 +59,7 @@ export function Landscape() {
       g.add(m);
     };
     slab(FORE.x0, FORE.z0, FORE.x1, FORE.z1);
-    slab(PLAZA.x0, PLAZA.z0, PLAZA.x1, PLAZA.z1);
+    slab(WALK.x0, WALK.z0, WALK.x1, WALK.z1);
     const kerb = "#8f897d";
     const driveMat = stone.clone();
     Object.assign(driveMat, { vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
@@ -69,20 +68,20 @@ export function Landscape() {
     g.add(road);
 
     // path lights: low bronze posts with a warm slot, either side of the drive
-    const lamps = along(drive, 7, 4).flatMap((s) => [-1, 1].map((side) => [s.x - s.dz * side * (DRIVE_W / 2 + 0.5), s.z + s.dx * side * (DRIVE_W / 2 + 0.5)]));
+    const lamps = along(drive, 11, 5).flatMap((s) => [1].map((side) => [s.x - s.dz * side * (DRIVE_W / 2 + 0.5), s.z + s.dx * side * (DRIVE_W / 2 + 0.5)]));
     const glow = new THREE.InstancedMesh(
       new THREE.BoxGeometry(0.1, 0.06, 0.1),
       new THREE.MeshBasicMaterial({ color: new THREE.Color("#ffc27a").multiplyScalar(3.4), toneMapped: false }),
       lamps.length,
     );
-    const posts = new THREE.InstancedMesh(new THREE.BoxGeometry(0.12, 0.7, 0.12), new THREE.MeshStandardMaterial({ color: "#2e251e", metalness: 0.8, roughness: 0.4 }), lamps.length);
+    const posts = new THREE.InstancedMesh(new THREE.BoxGeometry(0.1, 0.42, 0.1), new THREE.MeshStandardMaterial({ color: "#2e251e", metalness: 0.8, roughness: 0.4 }), lamps.length);
     const o = new THREE.Object3D();
     lamps.forEach(([x, z], i) => {
       const y = groundHeight(x, z);
-      o.position.set(x, y + 0.35, z);
+      o.position.set(x, y + 0.21, z);
       o.updateMatrix();
       posts.setMatrixAt(i, o.matrix);
-      o.position.y = y + 0.6;
+      o.position.y = y + 0.38;
       o.updateMatrix();
       glow.setMatrixAt(i, o.matrix);
     });
@@ -100,13 +99,13 @@ export function Landscape() {
     const plant = (x: number, z: number, s: number, from = kinds) => {
       const tr = from[Math.floor(r() * from.length)].clone();
       tr.traverse((o) => (o.castShadow = false));
+      if (Math.hypot(x, z) < 45) mirrored(tr);
       tr.position.set(x, groundHeight(x, z), z);
       tr.scale.setScalar(s);
       tr.rotation.y = r() * Math.PI * 2;
       g.add(tr);
     };
-    for (const [x, z, s] of [[-23, -4, 1.2], [-26, 10, 1.0], [-19, -20, 1.3], [4, -24, 1.2], [16, -22, 1.0]])
-      plant(x, z, s);
+    for (const [x, z, s] of [[-24, -2, 1.25], [-19, -20, 1.3], [4, -24, 1.2], [16, -22, 1.0]]) plant(x, z, s, oaks);
     for (const [x, z, s] of LONE_OAKS) plant(x, z, s, oaks);
 
     // the countryside: a lake to the west, hedged fields and low hills
@@ -115,7 +114,7 @@ export function Landscape() {
 
     // the approach: pool, borders, sculptures; and visitors, a few indoors too
     const crowd = new Painter();
-    g.add(approach(land.water, crowd));
+    g.add(approach(crowd));
     person(crowd, 41, "look", at(3.4, 0.02, 8.9, 0, Math.PI)); // lobby, looking into the garden
     person(crowd, 42, "look", at(-1.5, 0.02, -8.9, 0, Math.PI)); // café
     person(crowd, 43, "stand", at(0.6, 0.02, -8.6, 0, -2.4), 0.93);
@@ -124,28 +123,18 @@ export function Landscape() {
     people.receiveShadow = true;
     g.add(people);
 
-    // grass near the path and around the building
-    // a lawn of long grass round the court and along the drive, thinning out raggedly
-    const onStone = (x: number, z: number) =>
-      (x > PLAZA.x0 - 2.9 && x < PLAZA.x1 + 2.9 && z > FORE.z1 - 1 && z < PLAZA.z1 + 0.2) || fromTrack(drive, x, z) < DRIVE_W / 2 + 0.25;
-    const lawn = (x: number, z: number) => {
-      const dx = Math.max(PLAZA.x0 - x, 0, x - PLAZA.x1), dz = Math.max(0, z - PLAZA.z1);
-      return Math.min(Math.hypot(dx, dz), fromTrack(drive, x, z)) + 2.5 * Math.sin(x * 0.31 + z * 0.17) + 1.6 * Math.sin(z * 0.43 - x * 0.2);
-    };
-    const thin = (x: number, z: number, u: number) => onStone(x, z) || (z > FORE.z1 && u > 1 - THREE.MathUtils.smoothstep(lawn(x, z), 6, 15));
+    // the front is a plain mown lawn; longer grass only behind and beside the building
     const blades = grass(
       [
-        [ENTRY_X - 26, FORE.z1, ENTRY_X + 58, 112],
-        [FORE.x0 - 10, -22, FORE.x0, FORE.z1],
+        [FORE.x0 - 10, -22, FORE.x0 + 3, 12],
         [FORE.x1, -22, FORE.x1 + 6, 7.6],
-        [FORE.x1, 13.6, FORE.x1 + 6, FORE.z1],
         [-25, -24, 25, -15],
       ],
-      138000,
+      22000,
       9,
       [],
       0.36,
-      thin,
+      (x, _z) => x > -15.2 && x < 16 && _z > -14.2,
       groundHeight,
     );
     g.add(blades.mesh);

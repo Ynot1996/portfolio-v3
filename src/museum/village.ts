@@ -139,8 +139,9 @@ export function village(height: (x: number, z: number) => number) {
   const c = geo.getAttribute("color") as THREE.BufferAttribute;
   for (let i = 0; i < c.count; i++) {
     const cr = c.getX(i), cg = c.getY(i), cb = c.getZ(i);
-    const l = (0.3 * cr + 0.55 * cg + 0.15 * cb) * 0.5, k = 0.5;
-    c.setXYZ(i, cr * k + l * 0.8, cg * k + l * 0.8, cb * k + l * 0.76);
+    const l = 0.3 * cr + 0.55 * cg + 0.15 * cb, k = 0.42;
+    const m = (v: number) => (l * (1 - k) + v * k) * 0.62;
+    c.setXYZ(i, m(cr), m(cg), m(cb));
   }
   const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, envMapIntensity: 0.5 }));
   return { mesh, sites };

@@ -1,19 +1,18 @@
-// The approach to the museum: a square pool in a stone water court before the
-// doors, flower borders and clipped yews either side, benches, a bronze ring
-// on the lawn, and a few visitors about.
+// The approach to the museum: a wide mirror pool against the terrace, one long
+// bed of lavender beside the walk, a bench, a bronze ring in the water, and a
+// few visitors about.
 import * as THREE from "three";
 import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { ENTRY_X } from "./layout";
 import { Painter, at, person, picnic } from "./life";
 import { rng } from "./textures";
 import { seasonal } from "./weather";
 import { groundHeight } from "./countryside";
 import { world } from "./collide";
-import { PLAZA, POOL, along, drive } from "./route";
+import { POOL, WALK, along, drive } from "./route";
+import { mirrorPool, mirrored } from "./mirror";
 
-// a flower border down each side of the court, a low box hedge behind it
-const BORDERS = [PLAZA.x0 - 1.9, PLAZA.x1 + 0.3].map((x0) => ({ x0, x1: x0 + 1.6, z0: PLAZA.z0 + 1, z1: PLAZA.z1 - 0.6 }));
-const RING = { x: -22, z: 30 };
+const BED = { x0: WALK.x1 + 0.25, x1: WALK.x1 + 2.6, z0: WALK.z0 + 0.4, z1: WALK.z1 - 0.4 };
+const RING = { x: -13.4, z: 36.4 };
 
 function blob(detail: number, seed: number, amount: number) {
   let g: THREE.BufferGeometry = new THREE.IcosahedronGeometry(1, detail);
@@ -30,129 +29,84 @@ function blob(detail: number, seed: number, amount: number) {
   return g;
 }
 
-export function approach(water: THREE.Material, crowd: Painter) {
+export function approach(crowd: Painter) {
   const g = new THREE.Group();
   const r = rng(2024);
+  const P = POOL;
   world.keepOut.approach = [
-    [POOL.x0 - 0.35, POOL.z0 - 0.35, POOL.x1 + 0.35, POOL.z1 + 0.35],
-    ...BORDERS.map((b) => [b.x0 - 0.9, b.z0, b.x1 + 0.9, b.z1] as [number, number, number, number]),
+    [P.x0, P.z0, P.x1, P.z1],
+    [BED.x0, BED.z0, BED.x1 + 1.1, BED.z1],
   ];
-  world.posts.approach = [[RING.x, RING.z, 1.4], [-29, 60, 1.3]];
+  world.posts.approach = [[-29, 60, 1.3]];
   const o = new THREE.Object3D();
 
-  // ---- the reflecting pool, in a crisp stone kerb
-  const P = POOL;
-  const kerb = new THREE.MeshStandardMaterial({ color: "#b4ada1", roughness: 0.75 });
-  const pool = new THREE.Mesh(new THREE.PlaneGeometry(P.x1 - P.x0, P.z1 - P.z0), water);
+  // ---- the mirror pool: brim-full, against the terrace, in a fine stone edge
+  const edge = new THREE.MeshStandardMaterial({ color: "#c4bbab", roughness: 0.7 });
+  const pool = mirrorPool(P.x1 - P.x0, P.z1 - P.z0);
   pool.rotation.x = -Math.PI / 2;
-  pool.position.set((P.x0 + P.x1) / 2, 0.12, (P.z0 + P.z1) / 2);
+  pool.position.set((P.x0 + P.x1) / 2, 0.035, (P.z0 + P.z1) / 2);
   g.add(pool);
-  const K = 0.35;
+  const K = 0.22;
   for (const [x0, z0, x1, z1] of [
     [P.x0 - K, P.z0 - K, P.x1 + K, P.z0],
     [P.x0 - K, P.z1, P.x1 + K, P.z1 + K],
     [P.x0 - K, P.z0, P.x0, P.z1],
     [P.x1, P.z0, P.x1 + K, P.z1],
   ]) {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, 0.26, z1 - z0), kerb);
-    m.position.set((x0 + x1) / 2, 0.13, (z0 + z1) / 2);
-    m.receiveShadow = m.castShadow = true;
+    const m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, 0.1, z1 - z0), edge);
+    m.position.set((x0 + x1) / 2, 0.02, (z0 + z1) / 2);
+    m.receiveShadow = true;
     g.add(m);
   }
 
-  // ---- flower borders down both sides of the court, with box hedge and yews behind
-  // a soft green mound, studded with small flower heads
-  const moundMat = seasonal(new THREE.MeshStandardMaterial({ color: "#4a6233", roughness: 1 }), "foliage");
-  const moundGeo = blob(1, 5, 0.1);
-  const mounds: [number, number][] = [];
-  for (const B of BORDERS) for (let z = B.z0; z < B.z1; z += 1.1) mounds.push([(B.x0 + B.x1) / 2 + (r() - 0.5) * 0.3, z]);
-  const mm = new THREE.InstancedMesh(moundGeo, moundMat, mounds.length);
-  mounds.forEach(([x, z], i) => {
-    o.position.set(x, 0.05, z);
-    o.scale.set(0.85, 0.42 + r() * 0.12, 0.8);
-    o.rotation.y = r() * 6;
+  // ---- one long bed beside the walk: a haze of lavender and soft grasses in a
+  // single muted colour, with a low clipped hedge behind
+  const spike = new THREE.ConeGeometry(0.022, 0.2, 4);
+  spike.translate(0, 0.1, 0);
+  const stems: [number, number][] = [];
+  for (let z = BED.z0 + 0.3; z < BED.z1 - 0.3; z += 0.5)
+    for (let x = BED.x0 + 0.35; x < BED.x1 - 0.2; x += 0.5) stems.push([x + (r() - 0.5) * 0.12, z + (r() - 0.5) * 0.12]);
+  const mound = new THREE.InstancedMesh(blob(1, 5, 0.1), seasonal(new THREE.MeshStandardMaterial({ color: "#66735a", roughness: 1 }), "foliage"), stems.length);
+  const PER = 26;
+  const heads = new THREE.InstancedMesh(spike, new THREE.MeshStandardMaterial({ roughness: 1 }), stems.length * PER);
+  const tone = new THREE.Color();
+  stems.forEach(([x, z], i) => {
+    const s = 0.9 + r() * 0.25;
+    o.position.set(x, 0.12, z);
+    o.rotation.set(0, r() * 6, 0);
+    o.scale.set(0.31 * s, 0.27 * s, 0.31 * s);
     o.updateMatrix();
-    mm.setMatrixAt(i, o.matrix);
+    mound.setMatrixAt(i, o.matrix);
+    for (let k = 0; k < PER; k++) {
+      const a = r() * Math.PI * 2, d = Math.sqrt(r()) * 0.3 * s;
+      o.position.set(x + Math.cos(a) * d, 0.3 * s + (0.3 - d) * 0.35 + r() * 0.06, z + Math.sin(a) * d);
+      o.rotation.set(Math.sin(a) * d * 1.2, 0, -Math.cos(a) * d * 1.2);
+      o.scale.setScalar(0.8 + r() * 0.5);
+      o.updateMatrix();
+      heads.setMatrixAt(i * PER + k, o.matrix);
+      heads.setColorAt(i * PER + k, tone.set("#7d7396").multiplyScalar(0.8 + r() * 0.35));
+    }
   });
-  mm.receiveShadow = true;
-  g.add(mm);
-  const flowerGeo = blob(0, 3, 0.1);
-  const COLOURS = ["#8f7cc0", "#a28fcc", "#7b68a8", "#e9e5da", "#c98aa6", "#9b88c9", "#e2c45e", "#f0efe8"];
-  const flowers: [number, number, number, string][] = [];
-  for (const B of BORDERS)
-    for (let z = B.z0; z < B.z1; z += 0.26)
-      for (let x = B.x0; x < B.x1; x += 0.24) {
-        const c = COLOURS[Math.floor((Math.sin(z * 0.21) * 0.5 + 0.5) * 3 + r() * 4) % COLOURS.length];
-        const edge = 1 - Math.abs((x - (B.x0 + B.x1) / 2) / ((B.x1 - B.x0) / 2));
-        flowers.push([x + (r() - 0.5) * 0.2, z + (r() - 0.5) * 0.2, 0.2 + edge * 0.28 + r() * 0.1, c]);
-      }
-  const fm = new THREE.InstancedMesh(flowerGeo, new THREE.MeshStandardMaterial({ roughness: 0.9 }), flowers.length);
-  flowers.forEach(([x, z, h, c], i) => {
-    const s = 0.05 + r() * 0.04;
-    o.position.set(x, h, z);
-    o.scale.set(s, s * (c === "#8f7cc0" || c === "#7b68a8" ? 2.6 : 1), s);
-    o.rotation.y = r() * 6;
-    o.updateMatrix();
-    fm.setMatrixAt(i, o.matrix);
-    fm.setColorAt(i, new THREE.Color(c));
-  });
-  fm.computeBoundingSphere();
-  g.add(fm);
+  mound.receiveShadow = heads.receiveShadow = true;
+  g.add(mound, heads);
+  const hedge = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.62, BED.z1 - BED.z0), seasonal(new THREE.MeshStandardMaterial({ color: "#46582f", roughness: 1 }), "foliage"));
+  hedge.position.set(BED.x1 + 0.55, 0.31, (BED.z0 + BED.z1) / 2);
+  hedge.castShadow = hedge.receiveShadow = true;
+  g.add(hedge);
 
-  const hedgeMat = seasonal(new THREE.MeshStandardMaterial({ color: "#3f5a2c", roughness: 1 }), "foliage");
-  for (const B of BORDERS) {
-    const outer = B.x0 < ENTRY_X ? B.x0 - 0.55 : B.x1 + 0.55;
-    const box = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.75, B.z1 - B.z0), hedgeMat);
-    box.position.set(outer, 0.375, (B.z0 + B.z1) / 2);
-    box.castShadow = box.receiveShadow = true;
-    g.add(box);
-  }
-
-  // ---- clipped yew cones at the corners of the court
-  const cone = new THREE.ConeGeometry(0.9, 2.8, 14, 3);
-  cone.translate(0, 1.4, 0);
-  const yews: [number, number][] = [];
-  for (const B of BORDERS) {
-    const x = B.x0 < ENTRY_X ? B.x0 - 0.55 : B.x1 + 0.55;
-    yews.push([x, B.z0 - 0.9], [x, B.z1 + 0.9]);
-  }
-  const ym = new THREE.InstancedMesh(cone, seasonal(new THREE.MeshStandardMaterial({ color: "#2f4426", roughness: 1 }), "foliage"), yews.length);
-  yews.forEach(([x, z], i) => {
-    o.position.set(x, groundHeight(x, z), z);
-    o.scale.set(1, 1, 1);
-    o.updateMatrix();
-    ym.setMatrixAt(i, o.matrix);
-  });
-  ym.castShadow = true;
-  g.add(ym);
-  world.posts.yews = yews.map(([x, z]) => [x, z, 0.7] as [number, number, number]);
-
-  // ---- benches on the west walk of the court, facing the pool
+  // ---- a long oak bench on the terrace, facing the water
   const bench = new Painter();
-  for (const z of [37.5, 42.5]) {
-    const x = PLAZA.x0 + 1.1;
-    bench.add(new THREE.BoxGeometry(0.55, 0.08, 2), "#8c6a48", at(x, 0.46, z));
-    bench.add(new THREE.BoxGeometry(0.08, 0.45, 2), "#8c6a48", at(x - 0.26, 0.74, z, 0, 0, 0.12));
-    for (const dz of [-0.85, 0.85]) bench.add(new THREE.BoxGeometry(0.5, 0.46, 0.08), "#2b2622", at(x, 0.23, z + dz));
-  }
-  const bm = new THREE.Mesh(bench.merge(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 }));
+  bench.add(new THREE.BoxGeometry(5.2, 0.09, 0.5), "#8c6f52", at(-9.6, 0.44, 30));
+  for (const dx of [-1.9, 1.9]) bench.add(new THREE.BoxGeometry(0.5, 0.4, 0.42), "#aba294", at(-9.6 + dx, 0.2, 30));
+  world.keepOut.bench = [[-12.2, 29.75, -7, 30.25]];
+  const bm = new THREE.Mesh(bench.merge(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 }));
   bm.castShadow = true;
   g.add(bm);
 
-  // ---- a bronze ring on the west lawn
-  const bronze = new THREE.MeshStandardMaterial({ color: "#7a5a3a", metalness: 0.85, roughness: 0.32, envMapIntensity: 1.2 });
-  const plinth = new THREE.MeshStandardMaterial({ color: "#c9c2b6", roughness: 0.85 });
-  const addPlinth = (x: number, z: number, w: number, h: number) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, w), plinth);
-    m.position.set(x, h / 2, z);
-    m.castShadow = m.receiveShadow = true;
-    g.add(m);
-  };
-  // a great bronze ring, standing on edge
-  addPlinth(RING.x, RING.z, 2.4, 0.4);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.9, 0.32, 18, 64), bronze);
-  ring.position.set(RING.x, 2.7, RING.z);
-  ring.rotation.y = 0.6;
+  // ---- a slender bronze ring standing in the pool, closed by its reflection
+  const ring = mirrored(new THREE.Mesh(new THREE.TorusGeometry(1.75, 0.13, 16, 96), new THREE.MeshStandardMaterial({ color: "#6f5238", metalness: 0.85, roughness: 0.38, envMapIntensity: 1 })));
+  ring.position.set(RING.x, 1.62, RING.z);
+  ring.rotation.y = 0.35;
   ring.castShadow = true;
   g.add(ring);
 
@@ -168,11 +122,10 @@ export function approach(water: THREE.Material, crowd: Painter) {
     person(crowd, seed, "walk", at(x, groundHeight(x, z) + 0.02, z, 0, up), 0.97);
   }
   person(crowd, 7, "walk", at(out.x + out.dz * 0.8, groundHeight(out.x, out.z) + 0.02, out.z - out.dx * 0.8, 0, Math.atan2(out.dx, out.dz)), 0.99);
-  walk(RING.x + 1.8, RING.z + 1.6, face(RING.x + 1.8, RING.z + 1.6, RING.x, RING.z), 12, "look"); // at the ring
+  walk(-14.6, 31, face(-14.6, 31, RING.x, RING.z), 12, "look"); // at the ring
   walk(9, 21.4, face(9, 21.4, 2, 14), 21, "stand"); // on the forecourt, looking up
   walk(10.1, 22, face(10.1, 22, 2, 14), 22, "stand");
-  walk(POOL.x0 - 0.9, 35.2, face(POOL.x0 - 0.9, 35.2, ENTRY_X, 41), 23, "look"); // by the pool
-  person(crowd, 31, "sitBench", at(PLAZA.x0 + 1.25, 0.02, 42.9, 0, Math.PI / 2)); // on a bench
+  person(crowd, 31, "sitBench", at(-8.4, 0.02, 30, 0, 0)); // on the bench, facing the water
 
   // a picnic on the meadow by the lake
   g.add(picnic(-29, groundHeight(-29, 60), 60, 0.5, crowd, "#b2322b", 1));

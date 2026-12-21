@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useMemo, useRef } from "react";
+import { Suspense, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { PerformanceMonitor } from "@react-three/drei";
 import { Bloom, EffectComposer, N8AO, SMAA, ToneMapping, Vignette } from "@react-three/postprocessing";
@@ -12,6 +12,7 @@ import { Artworks } from "./Artworks";
 import { ENTRY_X, HANGS, LOBBY, P_FIRST_WORK, WORK_COUNT, isOutside, nearness, pose, setViewport, smooth } from "./layout";
 import { blocked, floorAt, world } from "./collide";
 import { Atmosphere } from "./Atmosphere";
+import { mirrored } from "./mirror";
 import { tour } from "./store";
 
 /** 2: full effects, 1: lighter, 0: plain. Steps down on slow machines. */
@@ -41,18 +42,34 @@ export function Scene({ onActive, quality, onQuality }: { onActive: (i: number) 
       <ShadowWarmup />
       <Rig onActive={onActive} />
       <Walker onActive={onActive} />
-      <Atmosphere />
+      <Mirrored>
+        <Atmosphere />
+      </Mirrored>
       <Landscape />
-      <Building />
-      <Annex />
+      <Mirrored>
+        <Building />
+        <Annex />
+        <Garden />
+      </Mirrored>
       <EnterTarget />
-      <Garden />
       <Suspense fallback={null}>
         <Artworks />
       </Suspense>
       <Effects quality={quality} />
     </>
   );
+}
+
+/** What shows in the pool. Clouds and lamps can come and go with the weather, so look again now and then. */
+function Mirrored({ children }: { children: ReactNode }) {
+  const group = useRef<THREE.Group>(null);
+  const next = useRef(0);
+  useFrame(({ clock }) => {
+    if (clock.elapsedTime < next.current || !group.current) return;
+    next.current = clock.elapsedTime + (clock.elapsedTime < 5 ? 0.25 : 2);
+    mirrored(group.current);
+  });
+  return <group ref={group}>{children}</group>;
 }
 
 /** At the first work: where a click on the building leads. */
@@ -94,6 +111,7 @@ function ShadowWarmup() {
 }
 
 const UP = new THREE.Vector3(0, 1, 0);
+const CAM = new URLSearchParams(location.search).get("cam")?.split(",").map(Number);
 /** How far the pointer can turn the head before setting off, radians. */
 const YAW = 0.16;
 const PITCH = 0.07;
@@ -181,6 +199,12 @@ function Rig({ onActive }: { onActive: (i: number) => void }) {
     const pitch = heading.y - head.current.y * PITCH * reach;
     dir.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
 
+    if (import.meta.env.DEV && CAM) {
+      // ?p=0&cam=x,y,z,yaw,pitch tries out a view
+      pos.set(CAM[0], CAM[1], CAM[2]);
+      const [cy, cp] = [CAM[3], CAM[4]].map(THREE.MathUtils.degToRad);
+      dir.set(Math.sin(cy) * Math.cos(cp), Math.sin(cp), -Math.cos(cy) * Math.cos(cp));
+    }
     camera.position.copy(pos);
     camera.up.copy(UP);
     camera.lookAt(pos.add(dir));

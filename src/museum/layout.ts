@@ -5,7 +5,7 @@
 //   → grand stair → north gallery (upper floor over the court, works 4–5)
 //   → a cantilevered room to the east (works 6–7), hung along the same wall.
 // The east side of the court has no building, only a tall timber screen.
-import { Vector2, Vector3 } from "three";
+import { CatmullRomCurve3, Vector2, Vector3 } from "three";
 import { tour } from "./store";
 import { works } from "./works";
 
@@ -113,20 +113,40 @@ const pass = (x: number, y: number, z: number, yaw: number, pitch = LEVEL, p?: n
 /** Eye height on the stairs, by how far east along them. */
 const onStair = (x: number) => EYE + (L1 * (x - STAIR.x0)) / (STAIR.x1 - STAIR.x0);
 
+/** From the air to the doors: down across the lawn in one curve with the museum
+ *  held in view, up the walk to the right of the pool, and back to the middle. */
+function arrival(): Key[] {
+  const deg = Math.PI / 180;
+  // the museum sits on the right-hand third, over the calm of the lake and the title; centred on a phone
+  const yaw = (tour.portrait ? 25 : 15) * deg, pitch = -8 * deg;
+  const start = v(-48, 26, 132);
+  const stops: [number, Vector3, Vector3][] = [
+    [0, start, start.clone().add(v(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)))],
+    [0.1, v(-22, 7.5, 74), v(-3, 5, 0)],
+    [0.155, v(4.4, 2.3, 53), v(-4.5, 3, 14)],
+    [0.19, v(4.4, EYE + 0.15, 31), v(-4, 2.4, 14)],
+    [0.212, v(ENTRY_X, EYE, 21), v(ENTRY_X, 1.9, 10)],
+  ];
+  const path = new CatmullRomCurve3(stops.map((s) => s[1]), false, "centripetal");
+  const gaze = new CatmullRomCurve3(stops.map((s) => s[1].clone().add(s[2].clone().sub(s[1]).normalize().multiplyScalar(6))), false, "centripetal");
+  const out: Key[] = [];
+  const n = stops.length - 1, STEPS = 8;
+  for (let i = 0; i <= n * STEPS; i++) {
+    const seg = Math.min(n - 1, Math.floor(i / STEPS)), u = i / STEPS - seg;
+    const p = stops[seg][0] + (stops[seg + 1][0] - stops[seg][0]) * u;
+    const at = path.getPoint(i / (n * STEPS)), d = gaze.getPoint(i / (n * STEPS)).sub(at).normalize();
+    out.push(pass(at.x, at.y, at.z, Math.atan2(d.x, -d.z) / deg, Math.asin(d.y) / deg, p));
+  }
+  return out;
+}
+
 export const P_FIRST_WORK = 0.35;
 function keys(): Key[] {
   return [
-    // high over the countryside, then straight down to the doors
-    pass(-20, 37, 143, 9, -14, 0),
-    pass(-10, 21.5, 104, 5, -8.5, 0.055),
-    pass(-0.5, 9, 72, 0, -3, 0.105),
-    // to the right of the pool, then back to the middle for the doors
-    pass(4.2, 3.2, 50, -5, 1.5, 0.15),
-    pass(4.4, EYE + 0.2, 35, -6, LEVEL, 0.18),
-    pass(-1.4, EYE, 23, -6, LEVEL, 0.21),
+    ...arrival(),
     // in, and round to the left
-    pass(ENTRY_X, EYE, 15.5, -7),
-    pass(-4.9, EYE, 11.4, -18),
+    pass(ENTRY_X, EYE, 15.5, -5),
+    pass(-4.9, EYE, 11.4, -20),
     pass(-7.2, EYE, 8.8, -52),
     pass(-9.1, EYE, 6.4, -80),
     view(0, [P_FIRST_WORK, 0.375]),

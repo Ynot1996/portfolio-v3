@@ -1,7 +1,7 @@
 // The museum stands in the Cotswolds, between Birmingham (where Tony studied)
 // and London (where Tony lives now). Its weather follows the real Cotswolds sky,
 // live from Open-Meteo
-// (no key needed), and the season follows the calendar. Either can be pinned
+// (no key needed) once chosen; it opens on a sunny summer afternoon. Either can be pinned
 // from the little weather card, or with ?sky=rain&season=summer.
 import { useSyncExternalStore } from "react";
 import * as THREE from "three";
@@ -26,8 +26,9 @@ const pick = <T extends string>(v: string | null, list: T[]) => (list.includes(v
 
 const state = {
   live: null as LiveReading | null,
-  sky: pick(params.get("sky"), SKIES), // pinned by the visitor, or null for live
-  season: pick(params.get("season"), SEASONS),
+  // the museum opens in sunshine; null follows the live weather (?sky=live)
+  sky: params.get("sky") === "live" ? null : (pick(params.get("sky"), SKIES) ?? ("clear" as SkyKind | null)),
+  season: params.get("season") === "today" ? null : (pick(params.get("season"), SEASONS) ?? ("summer" as Season | null)),
 };
 let version = 0;
 const listeners = new Set<() => void>();

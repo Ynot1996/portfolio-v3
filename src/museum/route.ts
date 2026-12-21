@@ -1,18 +1,19 @@
-// How you arrive: a stone water court in front of the doors, a broad paved
+// How you arrive: a stone terrace and a wide mirror pool, a broad paved
 // drive bending away east across the meadow, and a hedged country lane from
 // there past the farm and up to the village.
 import * as THREE from "three";
-import { ENTRY_X } from "./layout";
 
-/** The stone court in front of the doors, and the pool set into it. */
-export const PLAZA = { x0: ENTRY_X - 10, x1: ENTRY_X + 10, z0: 30, z1: 52 };
-export const POOL = { x0: ENTRY_X - 6.5, x1: ENTRY_X + 6.5, z0: 34, z1: 46 };
+/** The stone terrace along the front; a wide pool lies against it, and a walk
+ *  passes to the right of the water, so you arrive beside the reflection. */
+export const FORE = { x0: -18, x1: 16, z0: 14, z1: 32 };
+export const POOL = { x0: -18, x1: 1.6, z0: 32, z1: 44.1 };
+export const WALK = { x0: 1.6, x1: 7.2, z0: 32, z1: 50 };
 export const DRIVE_W = 4.6;
 export const LANE_W = 4.2;
 
 const curve = (pts: number[][]) => new THREE.CatmullRomCurve3(pts.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, "centripetal");
 
-const DRIVE = curve([[ENTRY_X, 51.5], [ENTRY_X + 0.4, 60], [2.5, 70], [12, 80], [26, 88], [40, 92]]);
+const DRIVE = curve([[4.4, 49.5], [4.8, 57], [8.5, 67], [16.5, 77.5], [28, 86.5], [40, 92]]);
 const LANE = curve([[40, 92], [62, 95], [100, 86], [146, 74], [190, 70], [228, 60], [252, 28], [262, -20], [258, -78], [242, -118], [226, -134]]);
 /** The hamlet's own street, through to the church. */
 const STREET = curve([[180, -141], [210, -133], [240, -131], [270, -139], [300, -150], [330, -158]]);

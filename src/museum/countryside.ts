@@ -61,7 +61,7 @@ const hash = (i: number, j: number) => {
   const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453;
   return s - Math.floor(s);
 };
-const CROPS = ["#5f6e34", "#6b7a3a", "#56662f", "#748040", "#5f6e34", "#6b7a3a", "#a08e4c", "#b39a52", "#7d7a3e", "#6a5a3c"];
+const CROPS = ["#5f6e34", "#6b7a3a", "#56662f", "#748040", "#5f6e34", "#6b7a3a", "#7f7f45", "#858349", "#6f7340", "#666440"];
 const BASE_TURF = new THREE.Color("#5f6e34");
 
 /** The farm is the land to the east; behind the museum and round the lake it stays open grassland. */
@@ -419,5 +419,5 @@ export function countryside() {
   const lakeWater = water();
   group.add(lakeWater.mesh);
 
-  return { group, ripple: lakeWater.ripple, water: lakeWater.mat, swim, trees: trees.length, hedges: hedges.length };
+  return { group, ripple: lakeWater.ripple, swim, trees: trees.length, hedges: hedges.length };
 }

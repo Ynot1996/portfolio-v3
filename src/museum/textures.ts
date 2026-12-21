@@ -265,33 +265,30 @@ export function turf() {
   return texture(c, true);
 }
 
-/** Large sandstone pavers for the forecourt and path; tile 3.6 m (0.9 m stones). */
+/** Large, even limestone pavers for the terrace and drive; tile 3.6 m (1.8 × 0.9 m stones). */
 export function pavers() {
   const S = 1024;
   const [c, g] = canvas(S);
   const [b, bg] = canvas(S);
   const r = rng(81);
-  const n = 4;
-  const w = S / n;
+  const rows = 4, w = S / rows, len = S / 2;
   bg.fillStyle = "#909090";
   bg.fillRect(0, 0, S, S);
-  for (let i = 0; i < n; i++)
-    for (let j = 0; j < n * 2; j++) {
-      const k = 0.88 + r() * 0.2;
-      g.fillStyle = `rgb(${172 * k},${162 * k},${146 * k})`;
-      const off = (i % 2) * w * 0.5;
-      g.fillRect(j * w * 0.5 + off - S * (j * w * 0.5 + off >= S ? 1 : 0), i * w, w * 0.5, w);
+  for (let i = 0; i < rows; i++)
+    for (let j = 0; j < 2; j++) {
+      const k = 0.965 + r() * 0.055;
+      g.fillStyle = `rgb(${190 * k},${181 * k},${165 * k})`;
+      const x = j * len + (i % 2) * len * 0.5;
+      g.fillRect(x, i * w, len, w);
+      if (x + len > S) g.fillRect(x - S, i * w, len, w);
     }
-  noise(g, S, 82, [[8, 0.2], [32, 0.15], [256, 0.14], [1024, 0.1]], "soft-light");
-  g.fillStyle = "rgba(50,45,40,0.7)";
+  noise(g, S, 82, [[16, 0.05], [128, 0.06], [1024, 0.06]], "soft-light");
+  g.fillStyle = "rgba(70,63,54,0.42)";
   bg.fillStyle = "#000";
-  for (let i = 0; i <= n; i++) {
-    g.fillRect(0, i * w - 2, S, 4);
-    bg.fillRect(0, i * w - 2, S, 4);
-    for (let j = 0; j <= n * 2; j++) {
-      const x = j * w * 0.5 + (i % 2) * w * 0.5;
-      g.fillRect((x % S) - 2, i * w, 4, w);
-      bg.fillRect((x % S) - 2, i * w, 4, w);
+  for (let i = 0; i < rows; i++) {
+    for (const q of [g, bg]) {
+      q.fillRect(0, i * w - 1.5, S, 3);
+      for (let j = 0; j < 2; j++) q.fillRect(((j * len + (i % 2) * len * 0.5) % S) - 1.5, i * w, 3, w);
     }
   }
   return { map: texture(c, true), bump: texture(b, false) };
