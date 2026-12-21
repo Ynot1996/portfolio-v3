@@ -47,8 +47,10 @@ function land(x: number, z: number) {
 
 export function groundHeight(x: number, z: number) {
   const d = lake(x, z);
-  if (d > 0) return WATER_Y - 0.3 - 3.2 * sm(d, 0, 30);
-  return THREE.MathUtils.lerp(WATER_Y - 0.3, land(x, z), sm(-d, 0, 9));
+  // an even slope through the waterline, so the shore reads as a clean curve from above
+  const shore = WATER_Y - 0.05 * d;
+  if (d > 0) return shore - 2.5 * sm(d, 8, 32);
+  return THREE.MathUtils.lerp(shore, land(x, z), sm(-d, 3, 22));
 }
 
 // Fields: an irregular grid, each cell its own crop, hedges along the edges.

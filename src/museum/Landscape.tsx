@@ -118,7 +118,7 @@ export function Landscape() {
     // the approach: pool, borders, sculptures; and visitors, a few indoors too
     const crowd = new Painter();
     g.add(approach(land.water, crowd));
-    person(crowd, 41, "look", at(-6, 0.02, 8.9, 0, Math.PI)); // lobby, looking into the garden
+    person(crowd, 41, "look", at(3.4, 0.02, 8.9, 0, Math.PI)); // lobby, looking into the garden
     person(crowd, 42, "look", at(-1.5, 0.02, -8.9, 0, Math.PI)); // café
     person(crowd, 43, "stand", at(0.6, 0.02, -8.6, 0, -2.4), 0.93);
     const people = new THREE.Mesh(crowd.merge(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, envMapIntensity: 0.5 }));

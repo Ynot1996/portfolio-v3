@@ -9,7 +9,7 @@ import { Annex } from "./Annex";
 import { Garden } from "./Garden";
 import { Landscape } from "./Landscape";
 import { Artworks } from "./Artworks";
-import { ENTRY_X, HANGS, LOBBY, WORK_COUNT, nearness, pose, setViewport, smooth } from "./layout";
+import { ENTRY_X, HANGS, LOBBY, P_FIRST_WORK, WORK_COUNT, isOutside, nearness, pose, setViewport, smooth } from "./layout";
 import { blocked, floorAt, world } from "./collide";
 import { Atmosphere } from "./Atmosphere";
 import { tour } from "./store";
@@ -55,12 +55,12 @@ export function Scene({ onActive, quality, onQuality }: { onActive: (i: number) 
   );
 }
 
-/** Inside the lobby, looking into the garden court: where a click on the building leads. */
-const P_INSIDE = 0.37;
+/** At the first work: where a click on the building leads. */
+const P_INSIDE = P_FIRST_WORK + 0.01;
 
 /** An invisible box round the building: click it from outside to walk in. */
 function EnterTarget() {
-  const outside = () => tour.p < 0.3 && !tour.pinned && tour.mode === "tour";
+  const outside = () => isOutside(tour.p) && !tour.pinned && tour.mode === "tour";
   return (
     <mesh
       position={[2.5, 7, 2.75]}
@@ -94,14 +94,16 @@ function ShadowWarmup() {
 }
 
 const UP = new THREE.Vector3(0, 1, 0);
-/** How far the pointer can turn the head: left/right and up/down, radians. */
-const YAW = 0.55;
-const PITCH = 0.24;
+/** How far the pointer can turn the head before setting off, radians. */
+const YAW = 0.16;
+const PITCH = 0.07;
+/** The fastest the guided walk turns, radians a second. */
+const TURN = 0.4;
 
 function Rig({ onActive }: { onActive: (i: number) => void }) {
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
   const pos = useMemo(() => new THREE.Vector3(), []);
-  const look = useMemo(() => new THREE.Vector3(), []);
+  const heading = useMemo(() => new THREE.Vector2(), []);
   const dir = useMemo(() => new THREE.Vector3(), []);
   const pointer = useMemo(() => new THREE.Vector2(), []);
   const active = useRef(-2);
@@ -131,9 +133,8 @@ function Rig({ onActive }: { onActive: (i: number) => void }) {
   }, [aspect, camera, size.width, size.height]);
 
   const vel = useRef(0);
-  const facing = useRef(new THREE.Vector3());
   const probe = useMemo(() => [new THREE.Vector3(), new THREE.Vector3()], []);
-  const axis = useMemo(() => new THREE.Vector3(), []);
+  const turn = useMemo(() => [new THREE.Vector2(), new THREE.Vector2()], []);
 
   useFrame((_, dt) => {
     if (tour.mode === "walk") {
@@ -143,55 +144,45 @@ function Rig({ onActive }: { onActive: (i: number) => void }) {
     dt = Math.min(dt, 0.1);
     if (tour.pinned) tour.p = tour.target;
     else {
-      // follow the scroll, but no faster than a walk: quick over the fields,
-      // an unhurried stroll once through the doors
-      pose(Math.max(0, tour.p - 0.001), probe[0], look);
-      pose(Math.min(1, tour.p + 0.001), probe[1], look);
+      // follow the scroll, but no faster than a walk, nor than a comfortable
+      // turn: quick over the fields, an unhurried stroll once through the doors
+      pose(tour.p - 0.001, probe[0], turn[0]);
+      pose(tour.p + 0.001, probe[1], turn[1]);
       const metresPerP = probe[0].distanceTo(probe[1]) / 0.002;
-      const vmax = 1.6 + 18 * (1 - smooth(0.12, 0.26, tour.p));
-      let want = ((tour.target - tour.p) * (1 - Math.exp(-dt * 4))) / dt;
-      if (metresPerP > 1e-3) want = THREE.MathUtils.clamp(want, -vmax / metresPerP, vmax / metresPerP);
+      const turnPerP = turn[0].distanceTo(turn[1]) / 0.002;
+      const indoors = smooth(0.12, 0.225, tour.p);
+      const behind = tour.target - tour.p;
+      const brisk = 1 + 0.6 * smooth(0.08, 0.3, Math.abs(behind)); // catching up after a long scroll
+      const vmax = THREE.MathUtils.lerp(20, 1.5, indoors) * brisk;
+      // where the route pauses at a work it covers no ground, so progress itself is capped too
+      const cap = Math.min(
+        vmax / Math.max(metresPerP, 1e-3),
+        (TURN * brisk) / Math.max(turnPerP, 1e-3),
+        THREE.MathUtils.lerp(0.035, 0.016, indoors) * brisk,
+      );
+      const want = THREE.MathUtils.clamp((behind * (1 - Math.exp(-dt * 4))) / dt, -cap, cap);
       vel.current += (want - vel.current) * (1 - Math.exp(-dt * 3.5));
+      vel.current = THREE.MathUtils.clamp(vel.current, -cap, cap);
       tour.p = THREE.MathUtils.clamp(tour.p + vel.current * dt, 0, 1);
     }
     const p = tour.p;
-    pose(p, pos, look);
+    pose(p, pos, heading);
 
-    // outside, the head turns toward the pointer; inside the guided walk the
-    // view stays steady and only follows the route
-    let near = 0;
-    for (let i = 0; i < WORK_COUNT; i++) near = Math.max(near, tour.near[i]);
-    const reach = tour.pinned ? 0 : (1 - near * 0.45) * (1 - smooth(0.22, 0.3, p));
+    // before setting off the view leans a little toward the pointer; once
+    // moving, it only follows the route
+    const reach = tour.pinned ? 0 : 1 - smooth(0.005, 0.05, p);
     head.current.lerp(pointer, 1 - Math.exp(-dt * 2.6));
-    dir.subVectors(look, pos).normalize();
-    const yaw = Math.atan2(dir.x, dir.z) - head.current.x * YAW * reach;
-    const pitch = THREE.MathUtils.clamp(
-      Math.asin(THREE.MathUtils.clamp(dir.y, -1, 1)) - head.current.y * PITCH * reach,
-      -1.2,
-      1.2,
-    );
-    dir.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
-
-    // turn the head no faster than a person would
-    const f = facing.current;
-    if (tour.pinned || f.lengthSq() < 0.5) f.copy(dir);
-    else {
-      const angle = f.angleTo(dir);
-      if (angle > 1e-4) {
-        axis.crossVectors(f, dir);
-        if (axis.lengthSq() < 1e-10) axis.set(0, 1, 0);
-        const maxTurn = THREE.MathUtils.lerp(1.6, 0.75, smooth(0.22, 0.3, p));
-        f.applyAxisAngle(axis.normalize(), Math.min(angle * (1 - Math.exp(-dt * 6)), maxTurn * dt)).normalize();
-      }
-    }
+    const yaw = heading.x + head.current.x * YAW * reach;
+    const pitch = heading.y - head.current.y * PITCH * reach;
+    dir.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
 
     camera.position.copy(pos);
     camera.up.copy(UP);
-    camera.lookAt(look.copy(pos).add(f));
+    camera.lookAt(pos.add(dir));
 
     // outside, everything is far away: a deeper near plane keeps distant
     // surfaces from fighting over depth (the shimmer on the facade)
-    const nearPlane = THREE.MathUtils.lerp(1.5, 0.1, smooth(0.17, 0.235, p));
+    const nearPlane = THREE.MathUtils.lerp(1.5, 0.1, smooth(0.14, 0.195, p));
     if (Math.abs(camera.near - nearPlane) > 1e-3) {
       camera.near = nearPlane;
       camera.updateProjectionMatrix();
@@ -316,7 +307,7 @@ function Walker({ onActive }: { onActive: (i: number) => void }) {
       m.on = true;
       m.vx = m.vz = m.vy = 0;
       camera.getWorldDirection(dir);
-      if (tour.p < 0.3) {
+      if (isOutside(tour.p)) {
         m.x = ENTRY_X;
         m.z = 23;
         m.yaw = Math.PI;

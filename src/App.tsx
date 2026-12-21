@@ -136,7 +136,7 @@ export default function App() {
           shadows="soft"
           dpr={tour.lite || quality === 0 ? 1 : [1, 1.25]}
           gl={{ antialias: false, powerPreference: "high-performance", stencil: false }}
-          camera={{ fov: 42, near: 0.1, far: 4000, position: [-64, 24, 158] }}
+          camera={{ fov: 42, near: 0.1, far: 4000, position: [-58, 52, 178] }}
         >
           <Scene
             quality={quality}
