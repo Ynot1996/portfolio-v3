@@ -135,7 +135,15 @@ export function shrub(seed: number, size: [number, number, number], colours = ["
  * Grass blades scattered over rectangles, swaying gently. `avoid` removes
  * blades inside the given rectangles (paths, pools, buildings).
  */
-export function grass(areas: [number, number, number, number][], count: number, seed: number, avoid: [number, number, number, number][] = [], height = 0.32) {
+export function grass(
+  areas: [number, number, number, number][],
+  count: number,
+  seed: number,
+  avoid: [number, number, number, number][] = [],
+  height = 0.32,
+  skip: (x: number, z: number, u: number) => boolean = () => false,
+  ground: (x: number, z: number) => number = () => 0,
+) {
   const r = rng(seed);
   const blade = new THREE.PlaneGeometry(0.045, height, 1, 4);
   blade.translate(0, height / 2, 0);
@@ -171,8 +179,8 @@ export function grass(areas: [number, number, number, number][], count: number, 
     for (let i = 0; i < share && n < count; i++) {
       const x = a[0] + r() * (a[2] - a[0]);
       const z = a[1] + r() * (a[3] - a[1]);
-      if (avoid.some(([x0, z0, x1, z1]) => x > x0 && x < x1 && z > z0 && z < z1)) continue;
-      o.position.set(x, 0, z);
+      if (skip(x, z, r()) || avoid.some(([x0, z0, x1, z1]) => x > x0 && x < x1 && z > z0 && z < z1)) continue;
+      o.position.set(x, Math.max(0, ground(x, z)), z);
       o.rotation.set((r() - 0.5) * 0.3, r() * Math.PI * 2, (r() - 0.5) * 0.3);
       const s = 0.6 + r() * 0.8;
       o.scale.set(1, s, 1);

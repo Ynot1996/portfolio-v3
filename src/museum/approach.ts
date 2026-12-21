@@ -1,6 +1,6 @@
-// The approach to the museum: a long reflecting pool beside the path, flower
-// borders, clipped yew cones, benches and three sculptures on the lawn, and a
-// few visitors about.
+// The approach to the museum: a square pool in a stone water court before the
+// doors, flower borders and clipped yews either side, benches, three
+// sculptures on the lawn, and a few visitors about.
 import * as THREE from "three";
 import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { ENTRY_X } from "./layout";
@@ -9,9 +9,11 @@ import { rng } from "./textures";
 import { seasonal } from "./weather";
 import { groundHeight } from "./countryside";
 import { world } from "./collide";
+import { PLAZA, POOL, along, drive } from "./route";
 
-export const POOL = { x0: ENTRY_X - 8.6, x1: ENTRY_X - 3.4, z0: 36, z1: 104 };
-const BORDER = { x0: ENTRY_X + 2.3, x1: ENTRY_X + 3.9, z0: 33, z1: 150 };
+// a flower border down each side of the court, a low box hedge behind it
+const BORDERS = [PLAZA.x0 - 1.9, PLAZA.x1 + 0.3].map((x0) => ({ x0, x1: x0 + 1.6, z0: PLAZA.z0 + 1, z1: PLAZA.z1 - 0.6 }));
+const RING = { x: -22, z: 30 };
 
 function blob(detail: number, seed: number, amount: number) {
   let g: THREE.BufferGeometry = new THREE.IcosahedronGeometry(1, detail);
@@ -31,8 +33,11 @@ function blob(detail: number, seed: number, amount: number) {
 export function approach(water: THREE.Material, crowd: Painter) {
   const g = new THREE.Group();
   const r = rng(2024);
-  world.keepOut.approach = [[POOL.x0 - 0.35, POOL.z0 - 0.35, POOL.x1 + 1.4, POOL.z1 + 0.35]];
-  world.posts.approach = [[-19, 30, 1.4], [-20, 66, 1.0], [-18, 98, 1.0], [-36, 86, 1.3], [-50, 40, 1.3]];
+  world.keepOut.approach = [
+    [POOL.x0 - 0.35, POOL.z0 - 0.35, POOL.x1 + 0.35, POOL.z1 + 0.35],
+    ...BORDERS.map((b) => [b.x0 - 0.9, b.z0, b.x1 + 0.9, b.z1] as [number, number, number, number]),
+  ];
+  world.posts.approach = [[RING.x, RING.z, 1.4], [-20, 66, 1.0], [-18, 98, 1.0], [-36, 86, 1.3], [-50, 40, 1.3]];
   const o = new THREE.Object3D();
 
   // ---- the reflecting pool, in a crisp stone kerb
@@ -55,12 +60,12 @@ export function approach(water: THREE.Material, crowd: Painter) {
     g.add(m);
   }
 
-  // ---- flower borders along the east side of the path, and a low box hedge on the west
+  // ---- flower borders down both sides of the court, with box hedge and yews behind
   // a soft green mound, studded with small flower heads
   const moundMat = seasonal(new THREE.MeshStandardMaterial({ color: "#4a6233", roughness: 1 }), "foliage");
   const moundGeo = blob(1, 5, 0.1);
   const mounds: [number, number][] = [];
-  for (let z = BORDER.z0; z < BORDER.z1; z += 1.1) mounds.push([(BORDER.x0 + BORDER.x1) / 2 + (r() - 0.5) * 0.3, z]);
+  for (const B of BORDERS) for (let z = B.z0; z < B.z1; z += 1.1) mounds.push([(B.x0 + B.x1) / 2 + (r() - 0.5) * 0.3, z]);
   const mm = new THREE.InstancedMesh(moundGeo, moundMat, mounds.length);
   mounds.forEach(([x, z], i) => {
     o.position.set(x, 0.05, z);
@@ -74,12 +79,13 @@ export function approach(water: THREE.Material, crowd: Painter) {
   const flowerGeo = blob(0, 3, 0.1);
   const COLOURS = ["#8f7cc0", "#a28fcc", "#7b68a8", "#e9e5da", "#c98aa6", "#9b88c9", "#e2c45e", "#f0efe8"];
   const flowers: [number, number, number, string][] = [];
-  for (let z = BORDER.z0; z < BORDER.z1; z += 0.26)
-    for (let x = BORDER.x0; x < BORDER.x1; x += 0.24) {
-      const c = COLOURS[Math.floor((Math.sin(z * 0.21) * 0.5 + 0.5) * 3 + r() * 4) % COLOURS.length];
-      const edge = 1 - Math.abs((x - (BORDER.x0 + BORDER.x1) / 2) / ((BORDER.x1 - BORDER.x0) / 2));
-      flowers.push([x + (r() - 0.5) * 0.2, z + (r() - 0.5) * 0.2, 0.2 + edge * 0.28 + r() * 0.1, c]);
-    }
+  for (const B of BORDERS)
+    for (let z = B.z0; z < B.z1; z += 0.26)
+      for (let x = B.x0; x < B.x1; x += 0.24) {
+        const c = COLOURS[Math.floor((Math.sin(z * 0.21) * 0.5 + 0.5) * 3 + r() * 4) % COLOURS.length];
+        const edge = 1 - Math.abs((x - (B.x0 + B.x1) / 2) / ((B.x1 - B.x0) / 2));
+        flowers.push([x + (r() - 0.5) * 0.2, z + (r() - 0.5) * 0.2, 0.2 + edge * 0.28 + r() * 0.1, c]);
+      }
   const fm = new THREE.InstancedMesh(flowerGeo, new THREE.MeshStandardMaterial({ roughness: 0.9 }), flowers.length);
   flowers.forEach(([x, z, h, c], i) => {
     const s = 0.05 + r() * 0.04;
@@ -94,30 +100,38 @@ export function approach(water: THREE.Material, crowd: Painter) {
   g.add(fm);
 
   const hedgeMat = seasonal(new THREE.MeshStandardMaterial({ color: "#3f5a2c", roughness: 1 }), "foliage");
-  const boxHedge = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.6, P.z1 - P.z0 + 0.7), hedgeMat);
-  boxHedge.position.set(P.x1 + 1.05, 0.3, (P.z0 + P.z1) / 2);
-  boxHedge.castShadow = boxHedge.receiveShadow = true;
-  g.add(boxHedge);
+  for (const B of BORDERS) {
+    const outer = B.x0 < ENTRY_X ? B.x0 - 0.55 : B.x1 + 0.55;
+    const box = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.75, B.z1 - B.z0), hedgeMat);
+    box.position.set(outer, 0.375, (B.z0 + B.z1) / 2);
+    box.castShadow = box.receiveShadow = true;
+    g.add(box);
+  }
 
-  // ---- clipped yew cones behind the border
+  // ---- clipped yew cones at the corners of the court and where the drive leaves it
   const cone = new THREE.ConeGeometry(0.9, 2.8, 14, 3);
   cone.translate(0, 1.4, 0);
-  const yews: number[] = [];
-  for (let z = 40; z < 148; z += 13) yews.push(z);
+  const yews: [number, number][] = [];
+  for (const B of BORDERS) {
+    const x = B.x0 < ENTRY_X ? B.x0 - 0.55 : B.x1 + 0.55;
+    yews.push([x, B.z0 - 0.9], [x, B.z1 + 0.9]);
+  }
+  for (const s of along(drive, 9, 2.5, 30)) for (const side of [-1, 1]) yews.push([s.x - s.dz * side * 3.6, s.z + s.dx * side * 3.6]);
   const ym = new THREE.InstancedMesh(cone, seasonal(new THREE.MeshStandardMaterial({ color: "#2f4426", roughness: 1 }), "foliage"), yews.length);
-  yews.forEach((z, i) => {
-    o.position.set(BORDER.x1 + 1.2, 0, z);
+  yews.forEach(([x, z], i) => {
+    o.position.set(x, groundHeight(x, z), z);
     o.scale.set(1, 1, 1);
     o.updateMatrix();
     ym.setMatrixAt(i, o.matrix);
   });
   ym.castShadow = true;
   g.add(ym);
+  world.posts.yews = yews.map(([x, z]) => [x, z, 0.7] as [number, number, number]);
 
-  // ---- benches facing the pool, from the lawn to the west
+  // ---- benches on the west walk of the court, facing the pool
   const bench = new Painter();
-  for (const z of [52, 78]) {
-    const x = P.x0 - 3.2;
+  for (const z of [37.5, 42.5]) {
+    const x = PLAZA.x0 + 1.1;
     bench.add(new THREE.BoxGeometry(0.55, 0.08, 2), "#8c6a48", at(x, 0.46, z));
     bench.add(new THREE.BoxGeometry(0.08, 0.45, 2), "#8c6a48", at(x - 0.26, 0.74, z, 0, 0, 0.12));
     for (const dz of [-0.85, 0.85]) bench.add(new THREE.BoxGeometry(0.5, 0.46, 0.08), "#2b2622", at(x, 0.23, z + dz));
@@ -137,9 +151,9 @@ export function approach(water: THREE.Material, crowd: Painter) {
     g.add(m);
   };
   // a great bronze ring, standing on edge
-  addPlinth(-19, 30, 2.4, 0.4);
+  addPlinth(RING.x, RING.z, 2.4, 0.4);
   const ring = new THREE.Mesh(new THREE.TorusGeometry(1.9, 0.32, 18, 64), bronze);
-  ring.position.set(-19, 2.7, 30);
+  ring.position.set(RING.x, 2.7, RING.z);
   ring.rotation.y = 0.6;
   ring.castShadow = true;
   g.add(ring);
@@ -173,14 +187,20 @@ export function approach(water: THREE.Material, crowd: Painter) {
   const face = (x: number, z: number, tx: number, tz: number) => Math.atan2(tx - x, tz - z);
   const walk = (x: number, z: number, turn: number, seed: number, pose: "walk" | "stand" | "look" = "walk") =>
     person(crowd, seed, pose, at(x, 0.02, z, 0, turn), 0.95 + (seed % 5) * 0.02);
-  walk(ENTRY_X - 0.6, 58, Math.PI, 3); // a couple walking up to the doors
-  walk(ENTRY_X + 0.1, 58.4, Math.PI, 4);
-  walk(ENTRY_X + 0.6, 122, 0, 7); // someone heading out
-  walk(-17.2, 31.6, face(-17.2, 31.6, -19, 30), 12, "look"); // at the ring
+  // a couple walking up the drive, someone heading out
+  const inA = along(drive, 1, 14)[0], out = along(drive, 1, 38)[0];
+  const up = Math.atan2(-inA.dx, -inA.dz);
+  for (const [k, seed] of [[-0.45, 3], [0.45, 4]]) {
+    const x = inA.x - inA.dz * k, z = inA.z + inA.dx * k;
+    person(crowd, seed, "walk", at(x, groundHeight(x, z) + 0.02, z, 0, up), 0.97);
+  }
+  person(crowd, 7, "walk", at(out.x + out.dz * 0.8, groundHeight(out.x, out.z) + 0.02, out.z - out.dx * 0.8, 0, Math.atan2(out.dx, out.dz)), 0.99);
+  walk(RING.x + 1.8, RING.z + 1.6, face(RING.x + 1.8, RING.z + 1.6, RING.x, RING.z), 12, "look"); // at the ring
   walk(-21.6, 64.2, face(-21.6, 64.2, -20, 66), 15, "look"); // at the ribbon
   walk(3, 23, face(3, 23, 0, 14), 21, "stand"); // on the forecourt, looking up
   walk(4.1, 23.6, face(4.1, 23.6, 0, 14), 22, "stand");
-  person(crowd, 31, "sitBench", at(P.x0 - 3.05, 0.02, 78.4, 0, Math.PI / 2)); // by the pool
+  walk(POOL.x0 - 0.9, 35.2, face(POOL.x0 - 0.9, 35.2, ENTRY_X, 41), 23, "look"); // by the pool
+  person(crowd, 31, "sitBench", at(PLAZA.x0 + 1.25, 0.02, 42.9, 0, Math.PI / 2)); // on a bench
 
   // a picnic on the meadow by the lake, and another further along the shore
   g.add(picnic(-36, groundHeight(-36, 86), 86, 0.5, crowd, "#b2322b", 1));

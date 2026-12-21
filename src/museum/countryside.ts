@@ -9,6 +9,7 @@ import { rng } from "./textures";
 import { seasonal } from "./weather";
 import { cow, duck, swan } from "./life";
 import { village, type Site } from "./village";
+import { LANE_W, along, drive, fromLane, fromTrack, lanes, ribbon } from "./route";
 
 const sm = THREE.MathUtils.smoothstep;
 
@@ -82,7 +83,7 @@ export function fieldTint(x: number, z: number, out: THREE.Color) {
 let sites: Site[] = [];
 const onSite = (x: number, z: number, pad: number) => sites.some((s) => Math.hypot(x - s.x, z - s.z) < s.r + pad);
 const hedgeAllowed = (x: number, z: number) =>
-  !onSite(x, z, 3) && lake(x, z) < -5 && fromBuilding(x, z) > 62 && fromPath(x, z) > 18 && Math.hypot(x, z) < 480 && !(x < ENTRY_X && z > -70 && z < 210);
+  !onSite(x, z, 3) && lake(x, z) < -5 && fromBuilding(x, z) > 62 && fromPath(x, z) > 18 && Math.hypot(x, z) < 480 && !(x < ENTRY_X && z > -70 && z < 210) && fromLane(x, z) > 5 && fromTrack(drive, x, z) > 8;
 
 /** Single oaks standing in the meadows near the museum (grown leaf by leaf in Landscape). */
 export const LONE_OAKS: [number, number, number][] = [[-46, 28, 1.25], [-30, -34, 1.15], [56, 54, 1.2], [44, 112, 1.15], [-72, 150, 1.1]];
@@ -282,7 +283,7 @@ export function countryside() {
 
   const trees: Spot[] = [];
   const addTree = (x: number, z: number, size = 1) => {
-    if (fromBuilding(x, z) < 130 || onSite(x, z, 2)) return; // near the museum, only the leafy lone oaks
+    if (fromBuilding(x, z) < 130 || onSite(x, z, 2) || fromLane(x, z) < 5) return; // near the museum, only the leafy lone oaks
     const s = size * (0.8 + r() * 0.45);
     trees.push({ x, y: groundHeight(x, z) - 0.3, z, turn: r() * Math.PI * 2, scale: [s, s * (0.9 + r() * 0.25), s], colour: pick(LEAVES) });
   };
@@ -312,6 +313,26 @@ export function countryside() {
   };
   for (let i = -6; i <= 6; i++) run((z) => [i * FIELD.w - warpX(z), z]);
   for (let j = -7; j <= 7; j++) run((x) => [x, j * FIELD.d - warpZ(x)]);
+
+  // the lane: worn tracks either side of a grassy crown, hedged both sides
+  const end = drive.pts[drive.pts.length - 1];
+  for (const l of lanes) {
+    for (const s of along(l, STEP)) {
+      for (const side of [-1, 1]) {
+        const off = LANE_W / 2 + 1.4;
+        const x = s.x - s.dz * side * off, z = s.z + s.dx * side * off;
+        if (onSite(x, z, 1) || lake(x, z) > -4 || Math.hypot(x - end.x, z - end.y) < 9 || r() < 0.03) continue;
+        hedges.push({ x, y: groundHeight(x, z) + 0.55, z, turn: -Math.atan2(s.dz, s.dx), scale: [1, 1 + r() * 0.3, 1 + r() * 0.2], colour: pick(HEDGE) });
+        if (r() < 0.035) addTree(x - s.dz * side * 1.5, z + s.dx * side * 1.5, 1.1);
+      }
+    }
+    const road = new THREE.Mesh(
+      ribbon(l, groundHeight, 0.14, [[-1, "#6c6655"], [-0.8, "#8b8471"], [-0.24, "#857e6b"], [-0.1, "#646b3c"], [0.1, "#646b3c"], [0.24, "#857e6b"], [0.8, "#8b8471"], [1, "#6c6655"]]),
+      seasonal(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, envMapIntensity: 0.35, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), "plain"),
+    );
+    road.receiveShadow = true;
+    group.add(road);
+  }
 
   // copses on the hills and beyond the lake
   const okForCopse = (x: number, z: number) => lake(x, z) < -6 && fromBuilding(x, z) > 85 && fromPath(x, z) > 40 && Math.hypot(x, z) < 470;
@@ -349,8 +370,8 @@ export function countryside() {
     return Math.min(Math.abs(u - Math.round(u)) * FIELD.w, Math.abs(w - Math.round(w)) * FIELD.d) < 4;
   };
   for (let tries = 0; flock.length < 26 && tries < 500; tries++) {
-    const x = 100 + (r() - 0.5) * 60, z = 100 + (r() - 0.5) * 50;
-    if (onHedge(x, z) || farmland(x, z) < 0.9) continue;
+    const x = 96 + (r() - 0.5) * 50, z = 130 + (r() - 0.5) * 36;
+    if (onHedge(x, z) || farmland(x, z) < 0.9 || fromLane(x, z) < 8) continue;
     const s = 0.9 + r() * 0.2;
     flock.push({ x, y: groundHeight(x, z), z, turn: r() * Math.PI * 2, scale: [s, s, s], colour: new THREE.Color(1, 1, 1).multiplyScalar(0.9 + r() * 0.12) });
   }
@@ -360,7 +381,7 @@ export function countryside() {
   const herd: Spot[] = [];
   for (let tries = 0; herd.length < 14 && tries < 500; tries++) {
     const x = 128 + (r() - 0.5) * 70, z = 18 + (r() - 0.5) * 50;
-    if (onHedge(x, z) || farmland(x, z) < 0.9) continue;
+    if (onHedge(x, z) || farmland(x, z) < 0.9 || fromLane(x, z) < 8) continue;
     herd.push({ x, y: groundHeight(x, z), z, turn: r() * Math.PI * 2, scale: [1, 1, 1], colour: new THREE.Color(1, 1, 1) });
   }
   patches(group, cow(77), fleece, herd, 400);

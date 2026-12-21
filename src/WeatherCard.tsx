@@ -4,7 +4,7 @@ import { PLACE, SEASONS, SKIES, setSeason, setSky, useWeather, type SkyKind } fr
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 const SKY_NAMES: Record<SkyKind, string> = { clear: "Clear", cloudy: "Cloudy", overcast: "Overcast", fog: "Fog", rain: "Rain", snow: "Snow" };
 
-/** Edinburgh's weather, live, in the corner; click to try the others. */
+/** The Cotswolds' weather, live, in the corner; click to try the others. */
 export function WeatherCard() {
   const w = useWeather();
   const [open, setOpen] = useState(false);
@@ -28,6 +28,10 @@ export function WeatherCard() {
     <div className="weather" ref={root}>
       {open && (
         <div className="wx-menu" role="dialog" aria-label="Weather and season">
+          <p className="wx-story">
+            The museum stands in the Cotswolds, between Birmingham, where I studied, and London, where I live now. Its sky follows
+            the weather there, live.
+          </p>
           <p>Weather</p>
           <div className="wx-row">
             <button className={w.liveSky ? "on" : ""} onClick={() => setSky(null)}>
@@ -52,7 +56,7 @@ export function WeatherCard() {
           </div>
         </div>
       )}
-      <button className="wx" onClick={() => setOpen(!open)} aria-expanded={open} title="Weather in the scene follows Edinburgh's. Click to change it.">
+      <button className="wx" onClick={() => setOpen(!open)} aria-expanded={open} title="The sky follows the weather in the Cotswolds, live. Click to change it.">
         <Icon sky={w.sky} />
         <span className="wx-text">
           <span className="wx-place">

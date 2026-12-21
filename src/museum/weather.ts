@@ -1,4 +1,6 @@
-// The weather over the museum follows Edinburgh's, live from Open-Meteo
+// The museum stands in the Cotswolds, between Birmingham (where Tony studied)
+// and London (where Tony lives now). Its weather follows the real Cotswolds sky,
+// live from Open-Meteo
 // (no key needed), and the season follows the calendar. Either can be pinned
 // from the little weather card, or with ?sky=rain&season=summer.
 import { useSyncExternalStore } from "react";
@@ -9,7 +11,8 @@ export type Season = "spring" | "summer" | "autumn" | "winter";
 export const SKIES: SkyKind[] = ["clear", "cloudy", "overcast", "fog", "rain", "snow"];
 export const SEASONS: Season[] = ["spring", "summer", "autumn", "winter"];
 
-export const PLACE = { name: "Edinburgh", lat: 55.95, lon: -3.19 };
+/** Chipping Norton, in the north Cotswolds. */
+export const PLACE = { name: "Cotswolds", lat: 51.94, lon: -1.55 };
 
 interface LiveReading {
   sky: SkyKind;
@@ -113,7 +116,7 @@ function fromCode(code: number): Omit<LiveReading, "tempC"> {
 }
 
 let fetched = false;
-/** Fetch Edinburgh's current weather once; the scene keeps its default if it fails. */
+/** Fetch the Cotswolds' current weather once; the scene keeps its default if it fails. */
 export function fetchLive() {
   if (fetched) return;
   fetched = true;
