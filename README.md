@@ -21,14 +21,14 @@ around freely.
 - **Weather and seasons.** It opens on a clear summer day. One click switches to the live weather in
   the Cotswolds, or previews fog, rain, snow and the four seasons.
 - **Seven paintings, one per project.** Each takes its subject from the project it stands for.
-- **Runs on ordinary machines.** Effects step down by themselves when the frame rate drops, and
+- **Adapts to the machine.** Effects step down by themselves when the frame rate drops, and
   phones start with a lighter version.
 
 ## How it is built
 
 No 3D models or image textures are downloaded. The architecture, landscape, trees, people,
 animals, materials and paintings are all generated in about 5,000 lines of TypeScript when the
-page loads. The music is the only media file.
+page loads. The music is the only media the page downloads.
 
 | Area | Technology |
 |---|---|
@@ -45,15 +45,16 @@ page loads. The music is the only media file.
   route now stores position and heading as separate curves that never overshoot, so between
   paintings the visitor only sidesteps. Walking speed and turning speed are both capped, and a fast
   scroll quickens the steps far more than the turns.
-- **Many objects, few draw calls.** The building is merged into one mesh per material. Hedges,
-  trees, sheep and grass are instanced, in patches so that whatever is off screen is skipped.
+- **Many objects, few draw calls.** The building is merged into one mesh per material. Grass,
+  hedges, trees and animals are instanced, and the countryside is split into patches so that
+  whatever is off screen is skipped.
   Shadows are drawn once and kept, because the sun and the building do not move.
 - **A pool that really reflects.** The scene is drawn a second time from below the water, limited to
   the buildings, sky and nearest trees, and only while the visitor is outside.
 - **Collision without a physics engine.** The boxes that draw the building also stop the visitor.
   Curved glass, pools and sculptures add simple shapes, and a step-height rule makes the stairs work.
-- **Snow on everything.** One shared shader value whitens every upward-facing surface, so any
-  material can carry snow without a second texture.
+- **Snow without extra textures.** One shared shader value whitens the upward-facing side of the
+  land, trees, hedges and east wing roof, so a change of weather needs no second set of materials.
 
 ## Run it
 
