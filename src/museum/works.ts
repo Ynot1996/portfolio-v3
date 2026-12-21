@@ -30,8 +30,8 @@ export const works: Work[] = [
     title: "Life200",
     role: "Solo build · live",
     period: "Oct 2026 – now",
-    line: "A job search and application assistant for international applicants, filtered by each market's visa rules, with AI-drafted CVs, cover letters and interview answers.",
-    metric: "Live demo · 4 job markets · fact-checked AI drafts",
+    line: "A job search and application assistant for international applicants: junior roles from tech to finance and healthcare, filtered by each market's visa rules, with AI-drafted CVs and cover letters.",
+    metric: "2,700+ junior jobs · 4 markets · fact-checked AI drafts",
     image: "/images/projects/life200.png",
   },
   {
