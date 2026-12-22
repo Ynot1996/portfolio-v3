@@ -59,7 +59,7 @@ export const works: Work[] = [
     art: "A Page within a Page · oil on canvas",
     title: "Portfolio & CMS",
     role: "Solo build",
-    period: "Jun – Dec 2026",
+    period: "Jun 2026 – now",
     line: "A static-fast Next.js portfolio whose owner can log in and edit any project in place, backed by a headless CMS and PostgreSQL.",
     metric: "Edits go live on save, while visitors still get static pages",
     image: "/images/projects/portfolio.png",
