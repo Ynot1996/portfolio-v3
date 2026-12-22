@@ -1,5 +1,5 @@
 // The seven works on show, in Tony's own order. Text follows the live portfolio.
-export const SITE = "https://portfolio-v2-eta-liard.vercel.app";
+export const SITE = "https://tonykang.vercel.app";
 
 export interface Work {
   slug: string;

@@ -103,5 +103,5 @@ To add or change a project, edit [`works.ts`](src/museum/works.ts) and its paint
 Music: "Soft – Soft Music" by leberch, from Pixabay. Weather data by
 [Open-Meteo](https://open-meteo.com).
 
-The same projects are on the [classic site](https://portfolio-v2-eta-liard.vercel.app), a Next.js
+The same projects are on the [classic site](https://tonykang.vercel.app), a Next.js
 portfolio with its own CMS.
