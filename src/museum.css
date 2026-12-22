@@ -160,3 +160,12 @@ html.walking .stage:active { cursor: grabbing; }
 @media (prefers-reduced-motion: reduce) {
   .hint::after { animation: none; }
 }
+
+/* the museum in words, where it can't be drawn (plain.ts) */
+html:has(.plain), html:has(.plain) body { overflow: auto; }
+.plain { max-width: 42rem; margin: 0 auto; padding: 48px 20px; line-height: 1.6; }
+.plain h1 { font: 400 32px/1.2 var(--serif); }
+.plain h2 { margin: 32px 0 4px; font: 400 21px/1.3 var(--serif); }
+.plain ul { padding: 0; list-style: none; }
+.plain li p { margin: 4px 0; color: var(--muted); }
+.plain a { text-decoration: underline; text-underline-offset: 3px; }
