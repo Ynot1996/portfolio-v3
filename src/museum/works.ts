@@ -40,8 +40,8 @@ export const works: Work[] = [
     title: "Votive",
     role: "Solo build · live",
     period: "Oct 2026 – now",
-    line: "A cozy online town you explore with other people: a café street where you learn real recipes, and a chapel where you can light a candle that burns in real time.",
-    metric: "Live multiplayer · Stripe Checkout · deploys on every push",
+    line: "An online game I built: a small 3D town where people skate, cook, play pool and leave letters for strangers, with a chapel where a candle burns in real time.",
+    metric: "Live multiplayer · 1,400+ automated tests · deploys on every push",
     image: "/images/projects/votive-town.png",
   },
   {
